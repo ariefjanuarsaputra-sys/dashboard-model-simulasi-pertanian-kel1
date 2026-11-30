@@ -1,5 +1,5 @@
 /* ============================================================================
- * APP.JS — UI dashboard, 8 skenario, grafik, tabel/ekspor, modul Open-Meteo
+ * APP.JS — UI dashboard, 5 proyeksi monsunal, grafik, tabel/ekspor, modul Open-Meteo
  * Mesin hitung tetap di sim_engine.js (port presisi Skenario_Iklim.R).
  * ========================================================================== */
 "use strict";
@@ -7,13 +7,53 @@ const P_DEFAUL = defaultParams();
 const state = {
   prep: null, params: JSON.parse(JSON.stringify(P_DEFAUL)),
   tglTanam: new Date(Date.UTC(2024, 2, 1)),
-  hasil: [], ringkas: [], aktifIdx: 0, custom: null, uploadRows: null,
+  hasil: [], ringkas: [], aktifIdx: 0, uploadRows: null,
   fc: null, fcLoading: false,
   rescue: null, rescueHasil: null, kombList: null
 };
 const CHARTS = {};
 const WARN = 1e-12;
 const $ = id => document.getElementById(id);
+
+/* ---------------- theme: icons + chart defaults ---------------- */
+const UI_ICONS = {
+  calendar: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M8 3v4m8-4v4M3 10h18"/><path d="M8 15h.01M12 15h.01M16 15h.01"/></svg>`,
+  bean: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M17.5 4.5c2.8 2.2 3.6 6.1 1.4 9.2-2.6 3.7-8.2 5.8-12 3.6-2.4-1.4-2.9-4.4-1.3-6.9C7.9 6.7 13.6 3.1 17.5 4.5Z"/><path d="M8 17c1.8-2.7 4.5-5.2 7.5-6.8"/></svg>`,
+  wheat: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 21V9"/><path d="M12 9c-2.6 0-4.5-1.9-4.5-4.5C10 4.5 12 6.4 12 9Zm0 0c2.6 0 4.5-1.9 4.5-4.5C14 4.5 12 6.4 12 9Z"/><path d="M12 14c-2.6 0-4.5-1.9-4.5-4.5C10 9.5 12 11.4 12 14Zm0 0c2.6 0 4.5-1.9 4.5-4.5C14 9.5 12 11.4 12 14Z"/></svg>`,
+  drop: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3s6 6.4 6 11a6 6 0 0 1-12 0c0-4.6 6-11 6-11Z"/><path d="M9.5 14.5a2.6 2.6 0 0 0 2.5 2.5"/></svg>`,
+  wave: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M2 12c2.5-4 5-4 7.5 0s5 4 7.5 0 4-3 5-2"/><path d="M2 17c2.5-4 5-4 7.5 0s5 4 7.5 0 4-3 5-2"/><path d="M2 7c2.5-4 5-4 7.5 0"/></svg>`,
+  shield: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3 4.5 6v5.5c0 4.6 3.2 7.9 7.5 9.5 4.3-1.6 7.5-4.9 7.5-9.5V6L12 3Z"/><path d="m9 12 2 2 4-4"/></svg>`,
+  wallet: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 6.5A2.5 2.5 0 0 1 6.5 4H19a1 1 0 0 1 1 1v14a1 1 0 0 1-1 1H6.5A2.5 2.5 0 0 1 4 17.5v-11Z"/><path d="M4 8h16"/><path d="M15 13h3"/></svg>`,
+  scale: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4v16M5 8h14"/><path d="m8 8-3 5a3 3 0 0 0 6 0L8 8Zm8 0-3 5a3 3 0 0 0 6 0l-3-5Z"/><path d="M8 20h8"/></svg>`,
+  clock: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>`
+};
+if (window.Chart) {
+  Chart.defaults.font.family = "'Plus Jakarta Sans', ui-sans-serif, system-ui, sans-serif";
+  Chart.defaults.font.size = 10.5;
+  Chart.defaults.color = "#71867b";
+  Chart.defaults.borderColor = "rgba(15,61,46,.07)";
+  Chart.defaults.plugins.legend.labels.usePointStyle = true;
+  Chart.defaults.plugins.legend.labels.boxWidth = 7;
+  Chart.defaults.plugins.legend.labels.boxHeight = 7;
+  Chart.defaults.plugins.legend.labels.padding = 14;
+  Chart.defaults.plugins.legend.labels.color = "#5d7268";
+  Chart.defaults.plugins.tooltip.backgroundColor = "rgba(10,32,24,.94)";
+  Chart.defaults.plugins.tooltip.titleColor = "#d8ffe9";
+  Chart.defaults.plugins.tooltip.bodyColor = "#e8f7ef";
+  Chart.defaults.plugins.tooltip.cornerRadius = 10;
+  Chart.defaults.plugins.tooltip.padding = 11;
+  Chart.defaults.plugins.tooltip.titleFont = { size: 11, weight: "700" };
+  Chart.defaults.plugins.tooltip.bodyFont = { size: 10.5 };
+  Chart.defaults.plugins.tooltip.displayColors = true;
+  Chart.defaults.plugins.tooltip.boxPadding = 4;
+}
+function kpiCard(cls, icon, title, value, sub) {
+  return `<div class="kpi ${cls}">
+    <div class="kpi-head"><span class="kpi-ic">${icon || UI_ICONS.shield}</span><span class="kpi-label">${title}</span></div>
+    <p class="kpi-value">${value}</p>
+    <p class="kpi-sub">${sub}</p>
+  </div>`;
+}
 
 /* ---------------- util & feedback ---------------- */
 function toast(msg, type = "ok") {
@@ -46,7 +86,7 @@ function currentRows() {
 /* ---------------- form parameter ---------------- */
 const PARAM_GROUPS = [
   { judul: "Lokasi & Waktu", isi: [["Lat", "Lintang (°)", -90, 90], ["Alt", "Elevasi (mdpl)", 0, 5000], ["tinggi_angin", "Tinggi angin (m)", 0.2, 25]] },
-  { judul: "Fisiologi Tanaman", isi: [["k", "Koef. pemadaman", 0, 2], ["sla", "SLA (cm²/g)", 50, 500], ["rue", "RUE (g/MJ)", 0.5, 5], ["tb", "Suhu dasar (°C)", 0, 15], ["kg", "Kg growth", 0, 1], ["km", "Km maint. (h⁻¹)", 0, 0.2], ["kadar_air_polong", "KA polong", 0.80, 0.97], ["target_bps_segar", "Acuan BPS (t/ha)", 0, 50]] },
+  { judul: "Fisiologi Tanaman", isi: [["k", "Koef. pemadaman", 0, 2], ["sla", "SLA (cm²/g)", 50, 500], ["rue", "RUE (g/MJ)", 0.5, 5], ["tb", "Suhu dasar (°C)", 0, 15], ["kg", "Kg growth", 0, 1], ["km.0", "Km daun (hari⁻¹)", 0, 0.2], ["km.1", "Km batang", 0, 0.2], ["km.2", "Km akar", 0, 0.2], ["km.3", "Km polong", 0, 0.2], ["t_ref_rm", "Suhu ref. respirasi (°C)", 10, 40], ["kadar_air_polong", "KA polong", 0.80, 0.97], ["target_bps_segar", "Acuan BPS (t/ha)", 0, 50]] },
   { judul: "Thermal Unit per Fase (°C·hari)", isi: [["tu.0", "TU-1", 10, 600], ["tu.1", "TU-2", 10, 900], ["tu.2", "TU-3", 10, 600], ["tu.3", "TU-4", 10, 900], ["tu.4", "TU-5", 10, 600]] },
   { judul: "Kondisi Awal 1 HST", isi: [["LAI_awal", "LAI awal", 0.01, 1], ["wbatang_awal", "Batang (g/m²)", 0, 50], ["wakar_awal", "Akar (g/m²)", 0, 50]] },
   { judul: "Tanah & Air", isi: [["KATawal", "KAT awal", 0, 0.6], ["TLP", "TLP", 0, 0.4], ["KL", "KL", 0.1, 0.6], ["Zr", "Zr (mm)", 100, 800], ["slope_deg", "Kemiringan (°)", 0, 60], ["runoff_frac", "Limpasan", 0, 1], ["coef_Ic", "Koef. intersepsi", 0, 3], ["Ic_maks", "Ic maks (mm)", 0, 5], ["U", "Ritchie U (mm)", 1, 30], ["alpha", "Ritchie α", 0.5, 15], ["reset_hujan", "Reset hujan (mm)", 0.5, 20]] },
@@ -84,66 +124,97 @@ function jalankanSemua(silent) {
   try { state.prep = preprocessWeather(currentRows()); }
   catch (e) { pesan("Data cuaca: " + e.message, true); toast(e.message, "err"); return; }
   state.tglTanam = new Date($("tglTanam").value + "T00:00:00Z");
-  const { hasil, ringkas } = jalankan8Skenario(state.prep, state.params, state.tglTanam);
+  const { hasil, ringkas } = jalankanProyeksi(state.prep, state.params, state.tglTanam);
   state.hasil = hasil; state.ringkas = ringkas;
   const gagal = ringkas.filter(r => r.gagal);
-  if (gagal.length === 8) {
+  if (gagal.length === MONSOON.length) {
     pesan("Data tidak cukup sampai kemasakan (972 °C·hari).", true); toast("Semua skenario gagal: data cuaca kurang panjang.", "err");
     if (!$("tabRescue").classList.contains("hidden")) runRescue(); else state.rescueHasil = null;
     return;
   }
-  if (state.aktifIdx >= 8) hitungCustom();
-  else if (!state.hasil[state.aktifIdx]) state.aktifIdx = ringkas.findIndex(r => !r.gagal);
+  if (!state.hasil[state.aktifIdx]) state.aktifIdx = ringkas.findIndex(r => !r.gagal);
   $("infoData").textContent = `${state.prep.hari.length} hari bersih · ${state.prep.ada_ssrd ? "radiasi ssrd_mj aktif" : "Angstrom dari lama penyinaran"}`;
-  pesan(`Selesai · ${8 - gagal.length}/8 skenario`);
-  if (!silent) toast(`Simulasi selesai: ${8 - gagal.length}/8 skenario · ${state.prep.hari.length} hari cuaca`);
+  pesan(`Selesai · ${MONSOON.length - gagal.length}/${MONSOON.length} skenario proyeksi`);
+  if (!silent) toast(`Simulasi selesai: ${MONSOON.length - gagal.length}/${MONSOON.length} skenario proyeksi · ${state.prep.hari.length} hari cuaca`);
   renderAll();
   if (!$("tabRescue").classList.contains("hidden")) runRescue(); else state.rescueHasil = null;
 }
-function hitungCustom() {
-  const dT = parseFloat($("rngDT").value), fCH = parseFloat($("rngFCH").value);
-  const res = simulasiBuncis(state.prep, state.params, state.tglTanam, dT, fCH);
-  const base = state.hasil[0] ? state.hasil[0].harian.at(-1).ProdPolong_tonBK_ha : null;
-  state.custom = res ? { res, rk: ringkasanSkenario(res, base ?? res.harian.at(-1).ProdPolong_tonBK_ha), dT, fCH } : null;
-  if (!res) toast("Skenario kustom: belum matang dalam rentang data.", "err");
+const aktif = () => state.hasil[state.aktifIdx];
+const aktifRk = () => state.ringkas[state.aktifIdx];
+const namaAktif = () => state.ringkas[state.aktifIdx]?.Skenario || "–";
+
+function skenarioSingkat(s) {
+  if (!s) return "–";
+  return s.kode === "M0" ? "Historis" : s.periode;
 }
-const aktif = () => state.aktifIdx >= 8 ? state.custom?.res : state.hasil[state.aktifIdx];
-const aktifRk = () => state.aktifIdx >= 8 ? state.custom?.rk : state.ringkas[state.aktifIdx];
-const namaAktif = () => state.aktifIdx >= 8 ? `Kustom ΔT=${state.custom?.dT ?? 0}°C · CH×${state.custom?.fCH ?? 1}` : (state.ringkas[state.aktifIdx]?.Skenario || "–");
+const pctMusim = f => `${f >= 1 ? "+" : "−"}${Math.abs(Math.round((f - 1) * 100))}%`;
+function renderScenInfo() {
+  const rk = aktifRk(), P = state.params;
+  const el = $("scenInfo"), badge = $("scenBadge");
+  const m = MONSOON[state.aktifIdx];
+  const kode = m?.kode || "M0", label = m ? skenarioSingkat(m) : "Historis";
+  const sub = m ? `${m.jalur}<br>ΔTmax +${m.dTmax.toFixed(2)} / ΔTmin +${m.dTmin.toFixed(2)} °C · DJF ${pctMusim(m.djf)} / JJA ${pctMusim(m.jja)} · CO2 ${Math.round(m.co2)} ppm` : "Skenario iklim saat ini";
+  const tag = rk && !rk.gagal ? `${rk.ProdPolong_tonSegar_ha.toFixed(2)} t/ha` : "gagal";
+  const hasil = rk;
+  if (el) {
+    el.innerHTML = `<span class="scen-dot"></span><div><b>${kode} · ${label}</b><small>${sub}</small></div><span class="tag">${tag}</span>`;
+  }
+  if (badge) badge.textContent = `${kode} · ${label}`;
+  if ($("heroSken")) $("heroSken").textContent = `${kode} · ${label}`;
+  if (hasil && !hasil.gagal && P) {
+    const total = (rk?.ProdPolong_tonSegar_ha ?? 0);
+    const gap = (total / P.target_bps_segar - 1) * 100;
+    const tgl = new Date(state.tglTanam.getTime() + hasil.Umur_Panen_HST * 86400000);
+    if ($("heroPanen")) $("heroPanen").textContent = `${hasil.Umur_Panen_HST} HST`;
+    if ($("heroHasil")) $("heroHasil").textContent = `${total.toFixed(2)} t/ha`;
+    if ($("heroGap")) {
+      $("heroGap").textContent = `${gap >= 0 ? "+" : ""}${gap.toFixed(1)}%`;
+      $("heroGap").style.color = gap >= 0 ? "#b9f0d2" : "#ffb4a8";
+    }
+    if ($("heroMeter")) $("heroMeter").style.width = `${Math.max(6, Math.min(100, (total / (P.target_bps_segar * 1.5)) * 100)).toFixed(0)}%`;
+    if ($("g1Judul")) $("g1Judul").textContent = `${kode} · ${label} · panen ${tgl.toLocaleDateString("id-ID", { day: "numeric", month: "short", year: "numeric" })}`;
+  }
+}
 
 /* ---------------- KPI ---------------- */
 function renderKPI() {
   const rk = aktifRk(), el = $("kpiCards");
   if (!rk || rk.gagal) { el.innerHTML = `<div class="col-span-full text-red-700 p-4 bg-red-50 rounded-xl border border-red-200">Skenario aktif gagal dijalankan.</div>`; return; }
   const P = state.params;
-  const galat = (rk.ProdPolong_tonSegar_ha / P.target_bps_segar - 1) * 100;
+  const gap = (rk.ProdPolong_tonSegar_ha / P.target_bps_segar - 1) * 100;
   const okMass = rk.maksResiduAir < WARN && rk.maksResiduBiomassa < WARN;
-  const card = (cls, t, valHtml, s) => `<div class="kpi ${cls} panel p-3"><p class="text-[10px] uppercase tracking-widest text-slate-500 font-bold">${t}</p><p class="text-xl font-extrabold num mt-0.5">${valHtml}</p><p class="text-[11px] text-slate-500 mt-0.5">${s}</p></div>`;
   const num = (v, dec, suf = "") => `<span class="countup" data-to="${v}" data-dec="${dec}" data-suf="${suf}">0</span>`;
   el.innerHTML =
-    card("", "Umur Panen", num(rk.Umur_Panen_HST, 0, " HST"), "saat ΣTU = 972 °C·hari") +
-    card("k-red", "Polong Segar", num(rk.ProdPolong_tonSegar_ha, 2, " t/ha"), `galat vs BPS ${P.target_bps_segar}: ${galat >= 0 ? "+" : ""}${galat.toFixed(1)}%`) +
-    card("k-amber", "Polong Kering", num(rk.ProdPolong_tonBK_ha, 3, " t/ha"), `Δ vs baseline: ${rk.Perubahan_Hasil_pct >= 0 ? "+" : ""}${rk.Perubahan_Hasil_pct}%`) +
-    card("k-sky", "ETc / ETa", `${num(rk.Total_ETc_mm, 0)} / ${num(rk.Total_ETa_mm, 0)} mm`, "kebutuhan vs penggunaan air") +
-    card("k-sky", "Rerata WDF", num(rk.Rerata_WDF, 3), "1 = tanpa cekaman air") +
-    card(okMass ? "" : "k-red", "Kekekalan Massa", okMass ? `<span style="color:#2D6A4F">✓ VALID</span>` : `<span style="color:#DC2626">✗ CEK</span>`, `|residu| maks ${rk.maksResiduAir.toExponential(1)} mm`);
+    kpiCard("", UI_ICONS.calendar, "Umur Panen", num(rk.Umur_Panen_HST, 0, " HST"), "saat ΣTU = 972 °C·hari") +
+    kpiCard("k-red", UI_ICONS.bean, "Polong Segar", num(rk.ProdPolong_tonSegar_ha, 2, " t/ha"), `potensi ${gap >= 0 ? "+" : ""}${gap.toFixed(1)}% vs rata-rata BPS ${P.target_bps_segar} t/ha`) +
+    kpiCard("k-amber", UI_ICONS.wheat, "Polong Kering", num(rk.ProdPolong_tonBK_ha, 3, " t/ha"), `Δ vs baseline: ${rk.Perubahan_Hasil_pct >= 0 ? "+" : ""}${rk.Perubahan_Hasil_pct}%`) +
+    kpiCard("k-sky", UI_ICONS.drop, "ETc / ETa", `${num(rk.Total_ETc_mm, 0)} / ${num(rk.Total_ETa_mm, 0)} mm`, "kebutuhan vs penggunaan air") +
+    kpiCard("k-sky", UI_ICONS.wave, "Rerata WDF", num(rk.Rerata_WDF, 3), "1 = tanpa cekaman air") +
+    kpiCard(okMass ? "k-valid" : "k-red", UI_ICONS.shield, "Kekekalan Massa", okMass ? `<span class="val-neutral">✓ VALID</span>` : `<span class="val-danger">✗ CEK</span>`, `|residu| maks ${rk.maksResiduAir.toExponential(1)} mm`);
   el.querySelectorAll(".countup").forEach(countUp);
+  renderScenInfo();
   if (window.Growth) Growth.refresh();
 }
 
 /* ---------------- grafik ---------------- */
-function chart(id, cfg) { if (CHARTS[id]) CHARTS[id].destroy(); CHARTS[id] = new Chart($(id), cfg); }
+function chart(id, cfg) { const prev = Chart.getChart(id); if (prev) prev.destroy(); if (CHARTS[id] && CHARTS[id] !== prev) { try { CHARTS[id].destroy(); } catch (e) {} } CHARTS[id] = new Chart($(id), cfg); }
 const H = r => r.harian.map(x => x.HST), V = (r, k) => r.harian.map(x => x[k]);
 const ANIM = { duration: 700, easing: "easeOutQuart" };
 const OPT = (yl, xl = "Hari Setelah Tanam (HST)") => ({
   responsive: true, maintainAspectRatio: false, animation: ANIM,
   interaction: { mode: "index", intersect: false },
-  plugins: { legend: { labels: { boxWidth: 10, font: { size: 10 } } }, tooltip: { backgroundColor: "#0B1F17", titleFont: { size: 11 }, bodyFont: { size: 11 } } },
-  scales: { x: { title: { display: true, text: xl, font: { size: 10 } }, grid: { color: "rgba(45,106,79,.08)" } }, y: { title: { display: true, text: yl, font: { size: 10 } }, grid: { color: "rgba(45,106,79,.08)" } } }
+  plugins: {
+    legend: { position: "bottom", labels: { boxWidth: 7, boxHeight: 7, usePointStyle: true, padding: 13, font: { size: 9.5 } } },
+    tooltip: { backgroundColor: "rgba(10,32,24,.94)", titleFont: { size: 11, weight: "700" }, bodyFont: { size: 10.5 }, padding: 11, cornerRadius: 10, boxPadding: 4 }
+  },
+  scales: {
+    x: { title: { display: true, text: xl, font: { size: 9.5, weight: "600" }, color: "#8da196" }, grid: { color: "rgba(15,61,46,.045)", drawTicks: false }, border: { display: false }, ticks: { color: "#8da196", font: { size: 9.5 }, maxTicksLimit: 12, padding: 6 } },
+    y: { title: { display: true, text: yl, font: { size: 9.5, weight: "600" }, color: "#8da196" }, grid: { color: "rgba(15,61,46,.06)", drawTicks: false }, border: { display: false }, ticks: { color: "#8da196", font: { size: 9.5 }, padding: 6 } }
+  }
 });
 function renderGrafik1() {
   const r = aktif(); if (!r) return;
-  $("g1Judul").textContent = "· " + namaAktif();
+  $("g1Judul").textContent = namaAktif();
   chart("c1a", { type: "line", data: { labels: H(r), datasets: ["Daun", "Batang", "Akar", "Polong"].map((k, i) => ({ label: k, data: V(r, k), borderColor: ["#2D6A4F", "#0369A1", "#D97706", "#DC2626"][i], backgroundColor: ["#2D6A4F", "#0369A1", "#D97706", "#DC2626"][i], pointRadius: 0, borderWidth: 2, tension: .25 })) }, options: OPT("g BK/m²") });
   chart("c1b", { type: "line", data: { labels: H(r), datasets: [{ label: "LAI", data: V(r, "LAI"), borderColor: "#2D6A4F", pointRadius: 0, borderWidth: 2, fill: true, backgroundColor: "rgba(64,145,108,.12)", tension: .25 }] }, options: OPT("m²/m²") });
   const P = state.params, o = OPT("m³/m³");
@@ -162,7 +233,7 @@ function renderGrafik2() {
   const o = OPT("Polong Segar (ton/ha)");
   o.scales.y1 = { position: "right", title: { display: true, text: "Polong Kering (ton BK/ha)", font: { size: 10 } }, grid: { drawOnChartArea: false } };
   chart("c2a", { type: "line", data: { labels: H(r), datasets: [
-    { label: "Polong Segar (KA 94,2%)", data: V(r, "ProdPolong_tonSegar_ha"), borderColor: "#DC2626", pointRadius: 0, borderWidth: 2.5, yAxisID: "y", tension: .2 },
+    { label: "Polong Segar (KA 90%)", data: V(r, "ProdPolong_tonSegar_ha"), borderColor: "#DC2626", pointRadius: 0, borderWidth: 2.5, yAxisID: "y", tension: .2 },
     { label: "Polong Kering", data: V(r, "ProdPolong_tonBK_ha"), borderColor: "#7F1D1D", borderDash: [5, 4], pointRadius: 0, borderWidth: 2, yAxisID: "y1", tension: .2 }] }, options: o });
   chart("c2b", { type: "line", data: { labels: H(r), datasets: [
     ["Polong", "ProdPolong_tonBK_ha", "#DC2626"], ["Daun", "ProdDaun_tonBK_ha", "#2D6A4F"], ["Batang", "ProdBatang_tonBK_ha", "#0369A1"],
@@ -171,21 +242,22 @@ function renderGrafik2() {
 }
 function renderGrafik3() {
   const h = state.hasil; if (!h[0]) return;
-  const warnaT = ["#111827", "#D97706", "#DC2626", "#7E22CE"], warnaH = ["#111827", "#A16207", "#0EA5E9", "#B91C1C", "#1E40AF"];
-  const mk = (idxs, warna) => ({
+  const warna = ["#2D6A4F", "#0284C7", "#D97706", "#DC2626", "#7E22CE"];
+  const maxX = Math.max(...h.filter(Boolean).map(r => r.harian.at(-1).HST)) + 2;
+  const mk = (key, yl) => ({
     type: "line",
-    data: { datasets: idxs.filter(i => h[i]).map((i, j) => ({
+    data: { datasets: h.map((r, i) => r && ({
       label: state.ringkas[i].Skenario + " (" + state.ringkas[i].Umur_Panen_HST + " HST)",
-      data: h[i].harian.map(r => ({ x: r.HST, y: r.ProdPolong_tonSegar_ha })),
-      borderColor: warna[j], backgroundColor: warna[j], pointRadius: 0, borderWidth: i === 0 ? 3 : 2, tension: .2 })) },
-    options: { ...OPT("Polong Segar (ton/ha)"), scales: { x: { type: "linear", min: 1, max: 56, title: { display: true, text: "HST", font: { size: 10 } } }, y: { title: { display: true, text: "ton/ha", font: { size: 10 } } } } }
+      data: r.harian.map(x => ({ x: x.HST, y: x[key] })),
+      borderColor: warna[i], backgroundColor: warna[i], pointRadius: 0, borderWidth: i === 0 ? 3 : 2, tension: .2 })).filter(Boolean) },
+    options: { ...OPT(yl), scales: { x: { type: "linear", min: 1, max: maxX, title: { display: true, text: "HST", font: { size: 10 } } }, y: { title: { display: true, text: yl, font: { size: 10 } } } } }
   });
-  chart("c3a", mk([0, 1, 2, 3], warnaT));
-  chart("c3b", mk([0, 4, 6, 5, 7], warnaH));
+  chart("c3a", mk("ProdPolong_tonSegar_ha", "Polong Segar (ton/ha)"));
+  chart("c3b", mk("LAI", "LAI (m²/m²)"));
 }
 function renderGrafik4() {
   const rk = state.ringkas.filter(r => !r.gagal); if (!rk.length) return;
-  const warna = ["#111827", "#EAB308", "#D97706", "#DC2626", "#A16207", "#0EA5E9", "#8B2E2E", "#1E40AF"];
+  const warna = ["#2D6A4F", "#0284C7", "#D97706", "#DC2626", "#7E22CE"];
   const labelPlugin = { id: "barLabels", afterDatasetsDraw(c) {
     const { ctx } = c; c.getDatasetMeta(0).data.forEach((bar, i) => {
       ctx.fillStyle = "#0F172A"; ctx.font = "bold 11px sans-serif"; ctx.textAlign = "center";
@@ -193,25 +265,25 @@ function renderGrafik4() {
       ctx.fillStyle = rk[i].Perubahan_Hasil_pct >= 0 ? "#15803D" : "#B91C1C";
       ctx.fillText((rk[i].Perubahan_Hasil_pct >= 0 ? "+" : "") + rk[i].Perubahan_Hasil_pct + "%", bar.x, bar.y - 10);
     }); } };
-  const o = OPT("ton/ha", "S1=Baseline · S2–S4=Suhu +1..+3°C · S5–S8=CH ±10/±20%");
+  const o = OPT("ton/ha", "M0=Historis · M1=2030s · M2=2050s · M3=2070s · M4=2080s (SSP2-4.5 → SSP5-8.5)");
   o.scales.y.beginAtZero = true; o.scales.y.max = Math.max(...rk.map(r => r.ProdPolong_tonSegar_ha)) * 1.35;
   chart("c4", { type: "bar", data: { labels: rk.map(r => r.Kode), datasets: [
-    { label: "Polong Segar (ton/ha)", data: rk.map(r => r.ProdPolong_tonSegar_ha), backgroundColor: rk.map((_, i) => warna[i % 8] + "E6"), borderRadius: 6, borderSkipped: false },
+    { label: "Polong Segar (ton/ha)", data: rk.map(r => r.ProdPolong_tonSegar_ha), backgroundColor: rk.map((_, i) => warna[i % warna.length] + "E6"), borderRadius: 6, borderSkipped: false },
     { type: "line", label: "Acuan BPS 7,00 t/ha", data: rk.map(() => state.params.target_bps_segar), borderColor: "#94A3B8", borderDash: [8, 6], pointRadius: 0, borderWidth: 1.5 }] }, options: o, plugins: [labelPlugin] });
 }
 
 /* ---------------- tabel & ekspor ---------------- */
 function renderTabel() {
-  const cols = ["Kode", "Skenario", "deltaT", "faktorCH", "Umur_Panen_HST", "Total_CH_mm", "Total_ETc_mm", "Total_ETa_mm", "Rerata_WDF", "ProdPolong_tonBK_ha", "ProdPolong_tonSegar_ha", "Perubahan_Hasil_pct"];
+  const cols = ["Kode", "Skenario", "Kelompok", "dTmax", "dTmin", "djf", "jja", "CO2_ppm", "Umur_Panen_HST", "Anthesis_HST", "LAI_maks", "Total_ETc_mm", "Total_ETa_mm", "Rerata_WDF", "Hari_Panas", "ProdPolong_tonBK_ha", "ProdPolong_tonSegar_ha", "Perubahan_Hasil_pct"];
   const rows = state.ringkas.filter(r => !r.gagal);
-  $("tblRingkasan").innerHTML = "<table class='min-w-full border'><thead><tr>" + cols.map(c => `<th class='border px-2 py-1 text-left text-white' style='background:#1B4332'>${c}</th>`).join("") + "</tr></thead><tbody>" +
-    rows.map(r => `<tr class="${state.aktifIdx < 8 && r.Kode === state.ringkas[state.aktifIdx]?.Kode ? "bg-amber-100 font-semibold" : "hover:bg-emerald-50"}">` + cols.map(c => `<td class='border px-2 py-1 num'>${r[c]}</td>`).join("") + "</tr>").join("") + "</tbody></table>";
+  $("tblRingkasan").innerHTML = "<table class='data-table'><thead><tr>" + cols.map(c => `<th>${c}</th>`).join("") + "</tr></thead><tbody>" +
+    rows.map(r => `<tr class="${r.Kode === state.ringkas[state.aktifIdx]?.Kode ? "is-active font-semibold" : ""}">` + cols.map(c => `<td class='num'>${r[c]}</td>`).join("") + "</tr>").join("") + "</tbody></table>";
   const r = aktif();
   $("judulTabelHarian").textContent = namaAktif();
   if (!r) { $("tblHarian").innerHTML = ""; return; }
   const kc = Object.keys(r.harian[0]);
-  $("tblHarian").innerHTML = "<table class='border-collapse'><thead><tr>" + kc.map(c => `<th class='border px-2 py-1 sticky top-0 text-white' style='background:#334155'>${c}</th>`).join("") + "</tr></thead><tbody>" +
-    r.harian.map(row => "<tr class='hover:bg-emerald-50'>" + kc.map(c => `<td class='border px-2 py-0.5 whitespace-nowrap num'>${typeof row[c] === "number" ? +row[c].toPrecision(6) : row[c]}</td>`).join("") + "</tr>").join("") + "</tbody></table>";
+  $("tblHarian").innerHTML = "<table class='data-table compact'><thead><tr>" + kc.map(c => `<th>${c}</th>`).join("") + "</tr></thead><tbody>" +
+    r.harian.map(row => "<tr>" + kc.map(c => `<td class='num'>${typeof row[c] === "number" ? +row[c].toPrecision(6) : row[c]}</td>`).join("") + "</tr>").join("") + "</tbody></table>";
 }
 function unduh(nama, isi) {
   const a = document.createElement("a");
@@ -221,13 +293,13 @@ function unduh(nama, isi) {
 }
 function exportCSV(jenis) {
   if (jenis === "ringkasan") {
-    const cols = ["Kode", "Kelompok", "Skenario", "deltaT", "faktorCH", "Umur_Panen_HST", "Total_CH_mm", "Total_ETc_mm", "Total_ETa_mm", "Rerata_WDF", "ProdPolong_tonBK_ha", "ProdPolong_tonSegar_ha", "Perubahan_Hasil_pct"];
-    unduh("ringkasan_sensitivitas_iklim.csv", [cols.join(",")].concat(state.ringkas.filter(r => !r.gagal).map(r => cols.map(c => r[c]).join(","))));
+    const cols = ["Kode", "Kelompok", "Skenario", "Periode", "dTmax", "dTmin", "djf", "jja", "CO2_ppm", "Umur_Panen_HST", "Anthesis_HST", "LAI_maks", "Total_ETc_mm", "Total_ETa_mm", "Rerata_WDF", "Hari_Panas", "ProdPolong_tonBK_ha", "ProdPolong_tonSegar_ha", "Perubahan_Hasil_pct"];
+    unduh("ringkasan_proyeksi_monsunal.csv", [cols.join(",")].concat(state.ringkas.filter(r => !r.gagal).map(r => cols.map(c => r[c]).join(","))));
   } else {
     const r = aktif(); if (!r) return;
-    const kode = state.aktifIdx >= 8 ? "kustom" : state.ringkas[state.aktifIdx].Kode;
+    const kode = state.ringkas[state.aktifIdx].Kode;
     const cols = Object.keys(r.harian[0]);
-    unduh(kode === "S1" ? "hasil_harian_baseline.csv" : `hasil_harian_${kode.toLowerCase()}.csv`,
+    unduh(kode === "M0" ? "hasil_harian_baseline.csv" : `hasil_harian_${kode.toLowerCase()}.csv`,
       [cols.join(",")].concat(r.harian.map(row => cols.map(c => row[c]).join(","))));
   }
 }
@@ -240,13 +312,13 @@ const PARAM_DOC = [
   ["slope_deg", "26", "derajat (°)", "[PUSTAKA]", "Jurnal Untidar: kemiringan lahan satuan DERAJAT (26° ≈ kelandaian 48,8%), bukan persen; konteks lahan saja."],
   ["tinggi_angin", "2", "m", "[ASUMSI]", "ERA5-Land 10 m dianggap setara 2 m (dampak ke ETo ≈ 0,3%)."],
   ["k", "0.63", "—", "[PUSTAKA]", "Manshuri et al. (2015) — pemadaman cahaya tajuk buncis."],
-  ["sla", "209.8", "cm²/g", "[PUSTAKA][KONVERSI]", "20.98 m²/kg × 10."],
-  ["rue", "1.65", "g/MJ", "[KONVERSI][KALIBRASI]", "1.22 g/MJ ditala ke 1.65 (rentang buncis 1.5–2.2) agar cocok BPS."],
+  ["sla", "250", "cm²/g", "[PUSTAKA]", "SLA buncis 250 cm²/g (rentang 200–300); luas daun per gram bobot kering."],
+  ["rue", "1.8", "g/MJ", "[PUSTAKA][KALIBRASI]", "Efisiensi penggunaan radiasi buncis (rentang 1.5–2.2) ditala ke potensi agro."],
   ["tb", "6.8", "°C", "[PUSTAKA]", "Ferreira et al. (1997)."],
   ["tu1..tu5", "76/306/79/392/119", "°C·hari", "[PUSTAKA]", "Dapaah et al. (1999) & Skripsi IPB (2024) Tabel 2; Σ=972."],
-  ["kg / km", "0.32 / 0.031", "fraksi / hari⁻¹", "[PUSTAKA]", "Amthor (2000); respirasi pemeliharaan."],
+  ["kg / km", "0.32 / 0.031", "fraksi / hari⁻¹", "[PUSTAKA]", "Respirasi pertumbuhan Amthor (2000); km pemeliharaan 0,031 (Iesel & Seymour 2000; Handoko 1994) pada suhu referensi 20°C — identik skripsi IPB 2024."],
   ["Kondisi awal", "0.15 / 6 / 3", "m²/m², g/m²", "[ASUMSI]", "Bibit berdaun 1 HST."],
-  ["kadar_air_polong", "0.942", "fraksi", "[KONVERSI][ASUMSI]", "Skripsi IPB (2024) hal. 21: kadar air polong diasumsikan konstan 94,2%; segar = BK/(1−KA). Batasan: input KA dibatasi 0,80–0,97; BK = biomassa kering oven, bukan kering angin lapangan."],
+  ["kadar_air_polong", "0.90", "fraksi", "[PUSTAKA]", "Kadar air polong buncis segar standar 90% (bobot kering 10%); segar = BK/(1−KA)."],
   ["target_bps_segar", "7.00", "ton/ha", "[PUSTAKA][KONVERSI]", "BPS Kab. Magelang 2024: 64.004 kw ÷ 914 ha."],
   ["KATawal / TLP / KL", "0.25 / 0.15 / 0.38", "m³/m³", "[PUSTAKA][KONVERSI]", "25% & 15% vol ÷100; KL: 242 mL/700 g × ρb 1.10."],
   ["Zr", "300", "mm", "[ASUMSI]", "Zona akar efektif KONSTAN 300 mm dari 1 HST sampai panen — tidak ada dinamika kedalaman akar per fase; kapasitas air KL×Zr & TLP×Zr ikut konstan."],
@@ -257,8 +329,8 @@ const PARAM_DOC = [
   ["partisi", "matriks 5×4", "fraksi", "[ASUMSI]", "Alokasi asimilat per fase; tiap baris = 1."]
 ];
 function renderDocParam() {
-  $("tblParamDoc").innerHTML = "<table class='min-w-full border text-[11px]'><thead><tr>" + ["Parameter", "Nilai Default", "Satuan", "Tag", "Sumber & Metode"].map(c => `<th class='border px-2 py-1 text-left text-white' style='background:#1B4332'>${c}</th>`).join("") + "</tr></thead><tbody>" +
-    PARAM_DOC.map(r => `<tr class='hover:bg-emerald-50'><td class='border px-2 py-1 font-mono'>${r[0]}</td><td class='border px-2 py-1 num'>${r[1]}</td><td class='border px-2 py-1'>${r[2]}</td><td class='border px-2 py-1 font-semibold' style='color:#2D6A4F'>${r[3]}</td><td class='border px-2 py-1'>${r[4]}</td></tr>`).join("") + "</tbody></table>";
+  $("tblParamDoc").innerHTML = "<table class='data-table compact'><thead><tr>" + ["Parameter", "Nilai Default", "Satuan", "Tag", "Sumber & Metode"].map(c => `<th>${c}</th>`).join("") + "</tr></thead><tbody>" +
+    PARAM_DOC.map(r => `<tr><td class="num" style="color:#0f3d2e;font-weight:700">${r[0]}</td><td class='num'>${r[1]}</td><td>${r[2]}</td><td class='font-semibold' style='color:#2D6A4F'>${r[3]}</td><td style="white-space:normal;min-width:260px;line-height:1.5">${r[4]}</td></tr>`).join("") + "</tbody></table>";
 }
 
 /* ================= MODUL OPEN-METEO ================= */
@@ -418,15 +490,16 @@ function renderForecast() {
   // kartu harian
   $("dayCards").innerHTML = fc.daily.map((d, i) => {
     const s = skor[i];
-    return `<div class="daycard panel p-2.5 text-center" style="animation-delay:${i * 70}ms">
+    const scoreClass = s.skor >= 80 ? "s-great" : s.skor >= 60 ? "s-good" : s.skor >= 40 ? "s-mid" : "s-low";
+    return `<div class="daycard ${scoreClass}" style="animation-delay:${i * 70}ms">
       <p class="text-[10px] font-bold text-slate-500">${new Date(d.date + "T00:00:00").toLocaleDateString("id-ID", { weekday: "short", day: "numeric", month: "short" })}</p>
       <div class="flex justify-center my-1">${weatherIcon(d.code, 40)}</div>
-      <p class="text-[10px] text-slate-500">${WMO_LABEL(d.code)}</p>
+      <p class="text-[9.5px] text-slate-500">${WMO_LABEL(d.code)}</p>
       <p class="num font-extrabold text-sm mt-1"><span style="color:#DC2626">${d.tmax.toFixed(0)}°</span> <span style="color:#0369A1">${d.tmin.toFixed(0)}°</span></p>
-      <p class="num text-[11px]" style="color:#0284C7">💧 ${d.rain.toFixed(1)} mm${d.prob != null ? ` · ${d.prob}%` : ""}</p>
-      <p class="text-[10px] text-slate-500 num">RH ${d.rh.toFixed(0)}% · ${d.wind.toFixed(0)} km/j</p>
+      <p class="num text-[10px]" style="color:#0284C7">💧 ${d.rain.toFixed(1)} mm${d.prob != null ? ` · ${d.prob}%` : ""}</p>
+      <p class="text-[9px] text-slate-500 num">RH ${d.rh.toFixed(0)}% · ${d.wind.toFixed(0)} km/j</p>
       <div class="mt-1.5">${badgeSkor(s.skor)}</div>
-      <p class="num text-[11px] font-bold mt-0.5" style="color:${vc}">${s.skor}/100</p>
+      <p class="num text-[10.5px] font-bold mt-0.5" style="color:${vc}">${s.skor}/100</p>
     </div>`;
   }).join("");
   // grafik forecast
@@ -448,20 +521,19 @@ function renderForecast() {
     const ak = res.harian.at(-1);
     const segar = ak.ProdPolong_tonSegar_ha;
     const est = segar * luas, base24 = prod24 * luas, delta = (segar / prod24 - 1) * 100;
-    const pc = (cls, t, v, s) => `<div class="kpi ${cls} panel p-3"><p class="text-[10px] uppercase tracking-widest text-slate-500 font-bold">${t}</p><p class="text-xl font-extrabold num">${v}</p><p class="text-[11px] text-slate-500">${s}</p></div>`;
     projHtml =
-      pc("", "Umur panen proyeksi", ak.HST + " HST", "tanam " + fmt(fc.daily[0].date)) +
-      pc("k-red", "Polong segar proyeksi", segar.toFixed(2) + " t/ha", "model + forecast Open-Meteo") +
-      pc("k-amber", "Estimasi produksi Anda", est.toFixed(2) + " ton", `= ${segar.toFixed(2)} t/ha × ${luas} ha`) +
-      pc(delta >= 0 ? "" : "k-red", "vs capaian 2024 Anda", (delta >= 0 ? "+" : "") + delta.toFixed(1) + "%", `2024: ${base24.toFixed(2)} ton (${prod24} t/ha × ${luas} ha)`);
+      kpiCard("", UI_ICONS.calendar, "Umur panen proyeksi", ak.HST + " HST", "tanam " + fmt(fc.daily[0].date)) +
+      kpiCard("k-red", UI_ICONS.bean, "Polong segar proyeksi", segar.toFixed(2) + " t/ha", "model + forecast Open-Meteo") +
+      kpiCard("k-amber", UI_ICONS.wheat, "Estimasi produksi Anda", est.toFixed(2) + " ton", `= ${segar.toFixed(2)} t/ha × ${luas} ha`) +
+      kpiCard(delta >= 0 ? "k-valid" : "k-red", UI_ICONS.scale, "vs capaian 2024 Anda", (delta >= 0 ? "+" : "") + delta.toFixed(1) + "%", `2024: ${base24.toFixed(2)} ton (${prod24} t/ha × ${luas} ha)`);
   } catch (e) {
     projHtml = `<div class="col-span-full text-amber-700 bg-amber-50 border border-amber-200 rounded-xl p-3 text-xs">Proyeksi model tidak dapat dihitung (${e.message}). Skor kelayakan di atas tetap berlaku.</div>`;
   }
   $("projCards").innerHTML = projHtml;
   // tabel forecast
   const cols = ["Tanggal", "Cuaca", "Tmaks", "Tmin", "CH_mm", "Prob_%", "RH_%", "Angin_km/j", "SSRD_MJ", "ET0_mm", "Skor", "Kategori"];
-  $("tblForecast").innerHTML = "<table class='min-w-full border'><thead><tr>" + cols.map(c => `<th class='border px-2 py-1 text-left text-white' style='background:#0369A1'>${c}</th>`).join("") + "</tr></thead><tbody>" +
-    fc.daily.map((d, i) => `<tr class='hover:bg-sky-50'><td class='border px-2 py-1'>${d.date}</td><td class='border px-2 py-1'>${WMO_LABEL(d.code)}</td><td class='border px-2 py-1 num'>${d.tmax}</td><td class='border px-2 py-1 num'>${d.tmin}</td><td class='border px-2 py-1 num'>${d.rain}</td><td class='border px-2 py-1 num'>${d.prob ?? "–"}</td><td class='border px-2 py-1 num'>${d.rh}</td><td class='border px-2 py-1 num'>${d.wind}</td><td class='border px-2 py-1 num'>${d.ssrd ?? "–"}</td><td class='border px-2 py-1 num'>${d.et0 ?? "–"}</td><td class='border px-2 py-1 num font-bold'>${skor[i].skor}</td><td class='border px-2 py-1'>${badgeSkor(skor[i].skor)}</td></tr>`).join("") + "</tbody></table>";
+  $("tblForecast").innerHTML = "<table class='data-table'><thead><tr>" + cols.map(c => `<th>${c}</th>`).join("") + "</tr></thead><tbody>" +
+    fc.daily.map((d, i) => `<tr><td class='num'>${d.date}</td><td>${WMO_LABEL(d.code)}</td><td class='num'>${d.tmax}</td><td class='num'>${d.tmin}</td><td class='num'>${d.rain}</td><td class='num'>${d.prob ?? "–"}</td><td class='num'>${d.rh}</td><td class='num'>${d.wind}</td><td class='num'>${d.ssrd ?? "–"}</td><td class='num'>${d.et0 ?? "–"}</td><td class='num font-bold'>${skor[i].skor}</td><td>${badgeSkor(skor[i].skor)}</td></tr>`).join("") + "</tbody></table>";
 }
 function exportForecast() {
   const fc = state.fc; if (!fc) return;
@@ -471,7 +543,7 @@ function exportForecast() {
 }
 
 /* ---------------- render gabungan & reveal ---------------- */
-function renderAll() { renderKPI(); renderGrafik1(); renderGrafik2(); renderGrafik3(); renderGrafik4(); renderTabel(); if (window.Growth) Growth.refresh(); }
+function renderAll() { renderKPI(); renderGrafik1(); renderGrafik2(); renderGrafik3(); renderGrafik4(); renderTabel(); renderScenInfo(); if (window.Growth) Growth.refresh(); if (window.Lab) Lab.refreshDash(); }
 const io = ("IntersectionObserver" in window) ? new IntersectionObserver(es => es.forEach(e => { if (e.isIntersecting) { e.target.classList.add("on"); io.unobserve(e.target); } }), { threshold: .08 }) : null;
 function observeReveals() {
   document.querySelectorAll(".reveal:not(.on)").forEach(el => {
@@ -580,15 +652,14 @@ function renderRescue() {
   ].map(t => `<span class="px-2 py-1 rounded-lg bg-white border border-slate-200">${t}</span>`).join("");
 
   const dY = (ev.yR / ev.yK - 1) * 100;
-  const card = (cls, t, valHtml, s) => `<div class="kpi ${cls} panel p-3"><p class="text-[10px] uppercase tracking-widest text-slate-500 font-bold">${t}</p><p class="text-xl font-extrabold num mt-0.5">${valHtml}</p><p class="text-[11px] text-slate-500 mt-0.5">${s}</p></div>`;
   const num = (v, dec, suf = "") => `<span class="countup" data-to="${v}" data-dec="${dec}" data-suf="${suf}">0</span>`;
   $("rescueKPI").innerHTML =
-    card("k-red", "Polong Segar", num(ev.yR, 2, " t/ha"), `konv ${ev.yK.toFixed(2)} t/ha · Δ ${dY >= 0 ? "+" : ""}${dY.toFixed(1)}%`) +
-    card("k-amber", `Produksi ${luas} ha`, num(ev.kgR, 0, " kg"), `konv ${Math.round(ev.kgK).toLocaleString("id-ID")} kg`) +
-    card("", "Bersih / Musim", num(ev.netR / 1e6, 2, " jt"), `konv ${fmtRp(ev.netK)} · biaya paket +${fmtRp(ev.biayaAdapt)}`) +
-    card(ev.risikoR <= ev.risikoK ? "k-sky" : "k-red", "Risiko Jatuh (MC)", num(ev.risikoR, 1, "%"), `konv ${ev.risikoK.toFixed(1)}% · ambang ${fmtRp(ev.ambang)}`) +
-    card("k-sky", "WDF Bunga–Polong", num(ev.wdfR, 3), `konv ${ev.wdfK.toFixed(3)} · 1 = tanpa cekaman`) +
-    card("", "Umur Panen", num(ev.hstR, 0, " HST"), `konv ${ev.hstK} HST · tanam ${fmtTgl(tgl.toISOString().slice(0, 10))}`);
+    kpiCard("k-red", UI_ICONS.bean, "Polong Segar", num(ev.yR, 2, " t/ha"), `konv ${ev.yK.toFixed(2)} t/ha · Δ ${dY >= 0 ? "+" : ""}${dY.toFixed(1)}%`) +
+    kpiCard("k-amber", UI_ICONS.wheat, `Produksi ${luas} ha`, num(ev.kgR, 0, " kg"), `konv ${Math.round(ev.kgK).toLocaleString("id-ID")} kg`) +
+    kpiCard("k-valid", UI_ICONS.wallet, "Bersih / Musim", num(ev.netR / 1e6, 2, " jt"), `konv ${fmtRp(ev.netK)} · biaya paket +${fmtRp(ev.biayaAdapt)}`) +
+    kpiCard(ev.risikoR <= ev.risikoK ? "k-sky" : "k-red", UI_ICONS.shield, "Risiko Jatuh (MC)", num(ev.risikoR, 1, "%"), `konv ${ev.risikoK.toFixed(1)}% · ambang ${fmtRp(ev.ambang)}`) +
+    kpiCard("k-sky", UI_ICONS.wave, "WDF Bunga–Polong", num(ev.wdfR, 3), `konv ${ev.wdfK.toFixed(3)} · 1 = tanpa cekaman`) +
+    kpiCard("", UI_ICONS.calendar, "Umur Panen", num(ev.hstR, 0, " HST"), `konv ${ev.hstK} HST · tanam ${fmtTgl(tgl.toISOString().slice(0, 10))}`);
   $("rescueKPI").querySelectorAll(".countup").forEach(countUp);
 
   const nMax = Math.max(konv.harian.length, reko.harian.length);
@@ -622,24 +693,24 @@ function renderRescue() {
     ["Risiko jatuh &lt; ambang (MC 500)", ev.risikoK.toFixed(1) + "%", ev.risikoR.toFixed(1) + "%", (ev.risikoR - ev.risikoK <= 0 ? "" : "+") + (ev.risikoR - ev.risikoK).toFixed(1) + " pp"],
     ["Skenario buruk (persentil-5)", fmtRp(ev.p5K), fmtRp(ev.p5R), (ev.p5R >= ev.p5K ? "+" : "−") + fmtRp(Math.abs(ev.p5R - ev.p5K))]
   ];
-  $("tblEkon").innerHTML = `<table class="w-full min-w-[560px]"><thead><tr class="text-left text-slate-500 border-b">
-    <th class="py-1.5 pr-2">Metrik</th><th class="py-1.5 pr-2">Konvensional</th><th class="py-1.5 pr-2">Paket Anda</th><th class="py-1.5">Selisih</th></tr></thead>
-    <tbody>${baris.map(b => `<tr class="border-b border-slate-100">${b.map((c, i) => `<td class="py-1.5 pr-2 ${i ? "num" : ""}">${c}</td>`).join("")}</tr>`).join("")}</tbody></table>`;
+  $("tblEkon").innerHTML = `<table class="data-table"><thead><tr>
+    <th>Metrik</th><th>Konvensional</th><th>Paket Anda</th><th>Selisih</th></tr></thead>
+    <tbody>${baris.map(b => `<tr>${b.map((c, i) => `<td class="${i ? "num" : "font-semibold"}">${c}</td>`).join("")}</tr>`).join("")}</tbody></table>`;
   $("ekonDaerah").innerHTML = `🏙 <b>Skalasi Kabupaten Magelang (914 ha)</b>: konvensional ${ev.daerahK.toFixed(0)} ton vs paket Anda <b>${ev.daerahR.toFixed(0)} ton</b> — kuota BPS 6.400,4 ton ${ev.kuotaTercapai ? '<b style="color:#2D6A4F">✓ tercapai</b>' : '<b style="color:#B45309">belum tercapai</b>'}.`;
 
   state.kombList = hitungKombinasi();
-  $("tblKomb").innerHTML = `<table class="w-full min-w-[760px]"><thead><tr class="text-left text-slate-500 border-b">
-    <th class="py-1.5 pr-2">#</th><th class="py-1.5 pr-2">Mulsa</th><th class="py-1.5 pr-2">Pupuk P</th><th class="py-1.5 pr-2">Irigasi</th><th class="py-1.5 pr-2">PHT</th>
-    <th class="py-1.5 pr-2">Segar (t/ha)</th><th class="py-1.5 pr-2">Bersih (Rp)</th><th class="py-1.5 pr-2">Risiko</th><th class="py-1.5 pr-2">Δ vs konv</th><th class="py-1.5"></th></tr></thead>
-    <tbody>${state.kombList.map((k, i) => `<tr class="border-b border-slate-100 ${i === 0 ? "bg-emerald-50" : ""}">
-      <td class="py-1.5 pr-2 font-extrabold">${i + 1}</td>
-      <td class="py-1.5 pr-2">${k.mulsa ? "🌾 jerami" : "bekas"}</td>
-      <td class="py-1.5 pr-2 num">${k.dosis.toFixed(1)} kg · ${k.jadwal === "sinkron_TU76" ? "sinkron TU" : "kaku 21"}</td>
-      <td class="py-1.5 pr-2">${k.irig ? "✓" : "—"}</td><td class="py-1.5 pr-2">${k.pht ? "✓" : "—"}</td>
-      <td class="py-1.5 pr-2 num">${k.y.toFixed(2)}</td><td class="py-1.5 pr-2 num">${fmtRp(k.net)}</td>
-      <td class="py-1.5 pr-2 num">${k.risiko.toFixed(1)}%</td>
-      <td class="py-1.5 pr-2 num" style="color:${k.dNet >= 0 ? "#2D6A4F" : "#DC2626"}">${(k.dNet >= 0 ? "+" : "−") + fmtRp(Math.abs(k.dNet))}</td>
-      <td class="py-1.5"><button class="terapkan py-1 px-2 rounded-lg text-white text-[10px] font-bold" style="background:var(--canopy)" data-i="${i}">Terapkan</button></td></tr>`).join("")}</tbody></table>`;
+  $("tblKomb").innerHTML = `<table class="data-table"><thead><tr>
+    <th>#</th><th>Mulsa</th><th>Pupuk P</th><th>Irigasi</th><th>PHT</th>
+    <th>Segar (t/ha)</th><th>Bersih (Rp)</th><th>Risiko</th><th>Δ vs konv</th><th></th></tr></thead>
+    <tbody>${state.kombList.map((k, i) => `<tr class="${i === 0 ? "is-best" : ""}">
+      <td class="num font-extrabold">${i + 1}</td>
+      <td>${k.mulsa ? "🌾 jerami" : "bekas"}</td>
+      <td class="num">${k.dosis.toFixed(1)} kg · ${k.jadwal === "sinkron_TU76" ? "sinkron TU" : "kaku 21"}</td>
+      <td>${k.irig ? "✓" : "—"}</td><td>${k.pht ? "✓" : "—"}</td>
+      <td class="num">${k.y.toFixed(2)}</td><td class="num">${fmtRp(k.net)}</td>
+      <td class="num">${k.risiko.toFixed(1)}%</td>
+      <td class="num" style="color:${k.dNet >= 0 ? "#2D6A4F" : "#DC2626"}">${(k.dNet >= 0 ? "+" : "−") + fmtRp(Math.abs(k.dNet))}</td>
+      <td><button class="terapkan btn-mini" data-i="${i}">Terapkan</button></td></tr>`).join("")}</tbody></table>`;
   $("tblKomb").querySelectorAll(".terapkan").forEach(b => b.onclick = () => terapkanKomb(state.kombList[+b.dataset.i]));
 }
 
@@ -687,29 +758,24 @@ function exportRescueEkon() {
 }
 
 function bindUI() {
-  // chips skenario
-  $("chipsSken").innerHTML = SCENARIOS.map((s, i) => `<button class="chip rounded-lg py-1.5 text-[11px] font-extrabold ${i === 0 ? "on" : ""}" data-i="${i}" title="${s.nama}">${s.kode}</button>`).join("") +
-    `<button class="chip rounded-lg py-1.5 text-[11px] font-extrabold" data-i="8" title="Skenario kustom">⚙</button>`;
+  // chips skenario proyeksi monsunal
+  $("chipsSken").innerHTML = MONSOON.map((s, i) => `<button class="chip scen ${i === 0 ? "on" : ""}" data-i="${i}" title="${s.nama} · ${s.jalur} · ΔTmax +${s.dTmax.toFixed(2)} / ΔTmin +${s.dTmin.toFixed(2)} °C · CO2 ${Math.round(s.co2)} ppm"><b>${s.kode}</b><span>${skenarioSingkat(s)}</span></button>`).join("") +
+    `<button class="chip scen custom" id="chipKeLab" title="Buka Lab Skenario untuk kustom penuh"><b>⚙</b><span>Kustom lengkap · Lab Skenario</span></button>`;
   $("chipsSken").querySelectorAll(".chip").forEach(b => b.onclick = () => {
+    if (b.id === "chipKeLab") { tutup(); const t = document.querySelector('.tabbtn[data-tab="tabLab"]'); if (t) t.click(); return; }
     state.aktifIdx = +b.dataset.i;
     $("chipsSken").querySelectorAll(".chip").forEach(x => x.classList.toggle("on", x === b));
-    if (state.aktifIdx >= 8) hitungCustom();
     renderKPI(); renderGrafik1(); renderGrafik2(); renderTabel();
+    renderScenInfo();
   });
+  renderScenInfo();
   $("btnRun").onclick = () => {
     const b = $("btnRun"), asli = b.innerHTML;
-    b.innerHTML = `<span class="spin"></span> Menghitung 8 skenario…`; b.disabled = true;
+    b.innerHTML = `<span class="spin"></span> Menghitung ${MONSOON.length} proyeksi…`; b.disabled = true;
     setTimeout(() => { jalankanSemua(); b.innerHTML = asli; b.disabled = false; }, 220);
   };
   $("tglTanam").onchange = () => jalankanSemua();
   $("btnReset").onclick = () => { state.params = JSON.parse(JSON.stringify(P_DEFAUL)); buildParamForm(); jalankanSemua(); toast("Parameter dikembalikan ke kalibrasi Magelang"); };
-  let deb = 0;
-  ["rngDT", "rngFCH"].forEach(id => $(id).oninput = () => {
-    $("lblDT").textContent = parseFloat($("rngDT").value).toFixed(1);
-    $("lblFCH").textContent = parseFloat($("rngFCH").value).toFixed(2);
-    clearTimeout(deb);
-    deb = setTimeout(() => { if (state.aktifIdx >= 8 && state.prep) { hitungCustom(); renderKPI(); renderGrafik1(); renderGrafik2(); renderTabel(); } }, 90);
-  });
   document.querySelectorAll("input[name=src]").forEach(rb => rb.onchange = () => {
     $("fileCuaca").disabled = !(rb.value === "upload" && rb.checked);
     if (rb.value === "builtin") jalankanSemua();
@@ -740,12 +806,14 @@ function bindUI() {
   // sidebar drawer
   const tutup = () => { $("sidebar").classList.remove("open"); $("backdrop").classList.remove("on"); };
   $("btnSidebar").onclick = () => { $("sidebar").classList.toggle("open"); $("backdrop").classList.toggle("on", $("sidebar").classList.contains("open")); };
+  $("btnSidebarClose").onclick = tutup;
   $("backdrop").onclick = tutup;
   // tabs
   document.querySelectorAll(".tabbtn").forEach(b => b.onclick = () => {
     document.querySelectorAll(".tabbtn").forEach(x => x.classList.remove("active"));
     b.classList.add("active");
-    ["tabDash", "tabTumbuh", "tabSens", "tabTanam", "tabRescue", "tabTabel", "tabRumus"].forEach(t => $(t).classList.add("hidden"));
+    if (matchMedia("(max-width:767px)").matches) b.scrollIntoView({ block: "nearest", inline: "center", behavior: "smooth" });
+    ["tabDash", "tabTumbuh", "tabSens", "tabLab", "tabKalib", "tabTanam", "tabRescue", "tabTabel", "tabRumus"].forEach(t => $(t).classList.add("hidden"));
     const sec = $(b.dataset.tab); sec.classList.remove("hidden"); sec.classList.remove("tab-anim");
     void sec.offsetWidth; sec.classList.add("tab-anim");
     observeReveals();
@@ -753,6 +821,8 @@ function bindUI() {
     if (b.dataset.tab === "tabTanam" && state.fc) renderForecast();
     if (b.dataset.tab === "tabRescue") bukaRescue();
     if (b.dataset.tab === "tabTumbuh" && window.Growth) Growth.play();
+    if (b.dataset.tab === "tabLab" && window.Lab) Lab.openLab();
+    if (b.dataset.tab === "tabKalib" && window.Lab) Lab.openKalib();
     Object.values(CHARTS).forEach(c => c.resize());
   });
   // modul open-meteo
@@ -822,8 +892,8 @@ function bindUI() {
 const wait = ms => new Promise(r => setTimeout(r, ms));
 const TOUR = [
   { tab: "tabDash", sel: "#kpiCards", judul: "Enam angka kunci panen", isi: "Umur panen, polong segar & kering, kebutuhan air, stres bunga (WDF), dan kekekalan massa. Semua angka dihitung ulang otomatis setiap skenario iklim berubah — coba perhatikan saat langkah berikutnya." },
-  { tab: "tabDash", sel: "#chipsSken", judul: "Delapan skenario iklim", isi: "S1–S8 adalah port presisi Skenario_Iklim.R; ⚙ untuk kustom. Kami baru saja mengaktifkan S4 (+3 °C): lihat KPI dan grafik ikut berubah seketika. Geser tanggal tanam untuk menguji musim yang berbeda.", aksi: () => document.querySelector('#chipsSken .chip[data-i="3"]').click() },
-  { tab: "tabSens", sel: "#c3a", judul: "Sensitivitas per hari tumbuh", isi: "Kurva respons harian terhadap kenaikan suhu dan perubahan curah hujan. Di sini terlihat fase mana yang paling rentan — pengisian polong paling sensitif terhadap panas." },
+  { tab: "tabDash", sel: "#chipsSken", judul: "Lima skenario proyeksi monsunal", isi: "M0–M4 mengikuti kerangka change-factor monsunal: ΔTmax/ΔTmin asimetris, anomali hujan DJF/JJA, dan CO2 per horizon (SSP2-4.5 → SSP5-8.5). Kami baru saja mengaktifkan M4 (2080s): lihat KPI dan grafik ikut berubah seketika. Untuk kustom penuh, buka ⚙ Lab Skenario.", aksi: () => document.querySelector('#chipsSken .chip[data-i="4"]').click() },
+  { tab: "tabSens", sel: "#c3a", judul: "Sensitivitas per hari tumbuh", isi: "Kurva respons harian polong segar dan LAI kanopi untuk lima horizon proyeksi. Di sini terlihat fase mana yang paling rentan — pengisian polong paling sensitif terhadap panas, sementara CO2 tinggi menahan penurunan hasil di M3." },
   { tab: "tabTanam", sel: "#btnFetch", judul: "Kelayakan tanam live", isi: "Unduh forecast 7 hari Open-Meteo untuk lokasi mana pun: tiap hari diberi skor kelayakan tanam buncis, plus prakiraan hasil musim ini dari luas lahan & produktivitas 2024 yang Anda isi." },
   { tab: "tabRescue", sel: "#btnPaket", judul: "Penyelamatan panen", isi: "Bandingkan praktik petani vs paket penyuluh: mulsa jerami, pupuk P sinkron jam biologis (TU), irigasi hanya fase kritis berbunga, dan PHT. Kami baru menerapkan paket lengkap — lihat hasil dan risiko ekonominya melompat.", aksi: () => $("btnPaket").click() },
   { tab: "tabRescue", sel: "#tblKomb", judul: "Peringkat 16 kombinasi tuas", isi: "Semua kombinasi tuas dihitung dan diurutkan berdasarkan laba bersih. Klik Terapkan pada baris mana pun untuk memindahkan kombinasi itu ke tuas aktif — pengunjung bisa bereksperimen sendiri." },
@@ -887,9 +957,9 @@ function bindShowcase() {
     $("btnWelcomeTour").onclick = () => tourGo(0);
     $("btnWelcomeEkstrem").onclick = () => {
       document.querySelector('.tabbtn[data-tab="tabDash"]').click();
-      document.querySelector('#chipsSken .chip[data-i="3"]').click();
+      document.querySelector('#chipsSken .chip[data-i="4"]').click();
       $("kpiCards").scrollIntoView({ behavior: "smooth", block: "center" });
-      toast("Skenario S4 (+3 °C) aktif — KPI & grafik berubah seketika");
+      toast("Skenario M4 (2080s · SSP5-8.5) aktif — KPI & grafik berubah seketika");
     };
     $("btnWelcomeRescue").onclick = () => {
       document.querySelector('.tabbtn[data-tab="tabRescue"]').click();
@@ -907,11 +977,16 @@ function bindShowcase() {
       else await document.documentElement.requestFullscreen();
     } catch (e) { toast("Layar penuh tidak tersedia di browser ini.", "err"); }
   };
-  document.addEventListener("fullscreenchange", () => { $("btnFull").textContent = document.fullscreenElement ? "⛶ Normal" : "⛶ Penuh"; });
+  document.addEventListener("fullscreenchange", () => {
+    const b = $("btnFull");
+    if (b) b.innerHTML = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M8 3H3v5M16 3h5v5M8 21H3v-5M16 21h5v-5"/></svg><span>${document.fullscreenElement ? "Normal" : "Layar Penuh"}</span>`;
+  });
+  $("btnTop").onclick = () => window.scrollTo({ top: 0, behavior: "smooth" });
   const onScroll = () => {
     const h = document.documentElement, p = h.scrollTop / Math.max(1, h.scrollHeight - h.clientHeight);
     $("scrollProg").style.width = (p * 100).toFixed(2) + "%";
     $("topbar").classList.toggle("scrolled", h.scrollTop > 8);
+    $("btnTop").classList.toggle("show", h.scrollTop > 480);
     if (tourIdx >= 0) tourPos();
   };
   addEventListener("scroll", onScroll, { passive: true });
@@ -934,7 +1009,7 @@ bindUI();
 bindShowcase();
 jalankanSemua(true);
 observeReveals();
-const HASH_TABS = { "#dashboard": "tabDash", "#tumbuh": "tabTumbuh", "#sens": "tabSens", "#tanam": "tabTanam", "#rescue": "tabRescue", "#tabel": "tabTabel", "#rumus": "tabRumus" };
+const HASH_TABS = { "#dashboard": "tabDash", "#tumbuh": "tabTumbuh", "#sens": "tabSens", "#lab": "tabLab", "#kalib": "tabKalib", "#tanam": "tabTanam", "#rescue": "tabRescue", "#tabel": "tabTabel", "#rumus": "tabRumus" };
 function bukaHash() {
   const t = HASH_TABS[location.hash];
   if (!t) return;

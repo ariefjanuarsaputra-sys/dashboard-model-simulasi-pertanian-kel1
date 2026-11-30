@@ -3,15 +3,20 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="theme-color" content="#0f3d2e">
+<meta name="description" content="Simulator pertumbuhan buncis berbasis cuaca Magelang: 5 skenario proyeksi monsunal M0–M4, lab skenario G×E×M, kalibrasi & validasi BPS, forecast Open-Meteo, dan modul penyelamatan panen interaktif.">
+<link rel="icon" href="logo_kelompok1.png" type="image/png">
 <title>Buncis & Langit yang Berubah — Model Simulasi + Kelayakan Tanam Open-Meteo</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,600..900;1,9..144,600..900&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,600..900;1,9..144,600..900&family=JetBrains+Mono:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
 <script src="https://cdn.tailwindcss.com"></script>
 <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.3/dist/chart.umd.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
 <script src="weather_data.js"></script>
+<script src="weather_history.js"></script>
 <script src="sim_engine.js"></script>
+<script src="calib_engine.js"></script>
 <script src="adapt_engine.js"></script>
 <style>
 :root{
@@ -197,6 +202,633 @@ input[type=range]::-webkit-slider-thumb:hover{transform:scale(1.2)}
   *,*::before,*::after{animation-duration:.001s!important;animation-iteration-count:1!important;transition-duration:.001s!important}
 }
 </style>
+<style id="theme-v2">
+/* ==========================================================================
+   THEME V2 — modern field-lab dashboard
+   Design tokens, layout, components, and refinements layered over the
+   original functional styles so every simulation feature keeps working.
+   ========================================================================== */
+:root{
+  --forest:#0f3d2e; --canopy:#17624a; --leaf:#2f9e6b; --mint:#7bd8ae; --lime:#c5f5d6;
+  --sky:#0ea5e9; --skydeep:#0369a1; --ice:#e8f6fe;
+  --amber:#d97706; --sun:#f5a623; --warm:#fff6e5;
+  --danger:#dc2626; --ink:#0a2018; --paper:#f4f8f5; --surface:#ffffff;
+  --line:#dbe7df; --line-strong:#c9ddd1; --muted:#5d7268;
+  --radius:20px; --radius-sm:14px;
+  --shadow-xs:0 1px 2px rgba(10,32,24,.05);
+  --shadow-sm:0 2px 4px rgba(10,32,24,.04),0 14px 34px -26px rgba(10,32,24,.4);
+  --shadow-md:0 26px 70px -42px rgba(10,32,24,.55);
+  --font-body:"Plus Jakarta Sans",ui-sans-serif,system-ui,sans-serif;
+  --font-display:"Fraunces",Georgia,serif;
+  --font-mono:"JetBrains Mono",ui-monospace,SFMono-Regular,monospace;
+}
+html{background:var(--paper)}
+body{font-family:var(--font-body);font-size:14px;color:#243a31;letter-spacing:-.005em;line-height:1.5}
+::selection{background:var(--lime);color:var(--forest)}
+:focus-visible{outline:3px solid rgba(47,158,107,.35);outline-offset:2px;border-radius:6px}
+button{font-family:inherit}
+code,kbd,.num,.countup{font-variant-numeric:tabular-nums}
+code{font-family:var(--font-mono);font-size:.92em}
+.display,.panel h3,#topbar h1,.intro-title,#tourCard h4,#foot .brand{font-family:var(--font-display);letter-spacing:-.015em}
+.panel h3{font-weight:800;font-size:18px;color:var(--forest);line-height:1.15}
+
+/* ---------- ambient background ---------- */
+#ambient{background:
+  radial-gradient(1100px 720px at 10% -10%,rgba(123,216,174,.32),transparent 62%),
+  radial-gradient(1000px 680px at 98% 0%,rgba(14,165,233,.16),transparent 60%),
+  radial-gradient(900px 620px at 58% 108%,rgba(245,166,35,.11),transparent 62%),
+  linear-gradient(180deg,#f8fbf9 0%,#eff7f2 46%,#f3f9ff 100%)}
+#ambient .blob{opacity:.28;filter:blur(86px)}
+#ambient .grain{opacity:.03}
+*{scrollbar-width:thin;scrollbar-color:#a9ceb9 #eaf2ed}
+::-webkit-scrollbar{width:8px;height:8px}
+::-webkit-scrollbar-track{background:#eaf2ed;border-radius:8px}
+::-webkit-scrollbar-thumb{background:linear-gradient(var(--leaf),var(--canopy));border-radius:8px;border:2px solid #eaf2ed}
+::-webkit-scrollbar-thumb:hover{background:var(--forest)}
+
+/* ---------- buttons ---------- */
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:7px;border-radius:11px;border:1px solid transparent;font-weight:800;font-size:11.5px;padding:9px 14px;line-height:1.1;transition:transform .18s ease,box-shadow .18s ease,filter .18s ease,background .18s ease;white-space:nowrap;text-decoration:none;cursor:pointer}
+.btn svg{width:14px;height:14px;flex:none}
+.btn:hover{transform:translateY(-1px)}
+.btn:active{transform:translateY(0) scale(.985)}
+.btn-primary{background:linear-gradient(135deg,var(--forest) 0%,#1f7d59 100%);color:#fff;box-shadow:0 12px 24px -16px rgba(15,61,46,.95),inset 0 1px 0 rgba(255,255,255,.16)}
+.btn-primary:hover{filter:brightness(1.06);box-shadow:0 16px 30px -16px rgba(15,61,46,.9)}
+.btn-amber{background:linear-gradient(135deg,#f8b23c,#e98b05);color:#3a1c00;box-shadow:0 10px 22px -14px rgba(245,166,35,.95),inset 0 1px 0 rgba(255,255,255,.4)}
+.btn-ghost{background:#fff;border-color:var(--line);color:#40594d;box-shadow:var(--shadow-xs)}
+.btn-ghost:hover{background:#f5fbf7;border-color:#bcd8c6}
+.btn-soft{background:#eaf6ef;border-color:#d3ebdd;color:var(--forest)}
+.btn-soft:hover{background:#e2f4ea}
+.btn-sky{background:linear-gradient(135deg,#0369a1,#0ea5e9);color:#fff;box-shadow:0 12px 24px -16px rgba(3,105,161,.9),inset 0 1px 0 rgba(255,255,255,.2)}
+.btn-sky:hover{filter:brightness(1.06)}
+.btn-sm{padding:7px 11px;font-size:10.5px;border-radius:9px}
+.btn-xs{padding:5px 9px;font-size:10px;border-radius:7px}
+.btn-lg{padding:11px 18px;font-size:12.5px;border-radius:12px}
+.btn-block{width:100%}
+.icon-btn{width:36px;height:36px;border-radius:11px;display:grid;place-items:center;background:#fff;border:1px solid var(--line);color:var(--forest);box-shadow:var(--shadow-xs);transition:.18s ease;flex:none}
+.icon-btn svg{width:17px;height:17px}
+.icon-btn:hover{background:#f2faf6;border-color:#bcd8c6;transform:translateY(-1px)}
+.btn-shine{position:relative;overflow:hidden}
+.btn-shine::before{content:"";position:absolute;top:0;left:-70%;width:45%;height:100%;background:linear-gradient(100deg,transparent,rgba(255,255,255,.5),transparent);transform:skewX(-20deg);transition:left .6s ease;pointer-events:none}
+.btn-shine:hover::before{left:135%}
+
+/* ---------- topbar & tabs ---------- */
+#topbar{background:rgba(250,253,251,.86);border-bottom:1px solid rgba(15,61,46,.08);backdrop-filter:blur(18px) saturate(135%);box-shadow:0 1px 0 rgba(255,255,255,.7) inset,0 12px 30px -30px rgba(15,61,46,.55)}
+#topbar.scrolled{background:rgba(252,254,253,.96);box-shadow:0 1px 0 rgba(255,255,255,.8) inset,0 16px 40px -32px rgba(15,61,46,.6)}
+.topbar-inner{display:flex;align-items:center;gap:11px;padding:10px clamp(12px,2.2vw,26px);max-width:1720px;margin:0 auto}
+.brand{display:flex;align-items:center;gap:11px;min-width:0;flex:1;text-decoration:none}
+.brandmark{width:42px;height:42px;border-radius:13px;object-fit:cover;border:1px solid rgba(255,255,255,.9);box-shadow:0 0 0 1px rgba(15,61,46,.12),0 10px 22px -12px rgba(15,61,46,.5);background:#fff;flex:none}
+.brand-text{display:flex;flex-direction:column;min-width:0;line-height:1.18}
+.brand-title{font-family:var(--font-display);font-size:19.5px;font-weight:800;color:var(--forest);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;display:flex;align-items:center;gap:5px;margin:0}
+.brand-title .species{font-family:var(--font-body);font-size:11px;font-weight:600;font-style:italic;color:#70847a;white-space:nowrap}
+.brand-title .suffix{font-family:var(--font-body);font-size:9.5px;font-weight:800;color:#2b6a4e;background:#e6f4ec;border:1px solid #d3e9dc;padding:3px 8px;border-radius:999px;letter-spacing:.05em;text-transform:uppercase;white-space:nowrap}
+.brand-sub{font-size:10.5px;color:#71867b;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-top:2px}
+.brand-sub code{background:#edf6f1;color:#3d6a55;border-radius:4px;padding:1px 4px;font-size:9.5px}
+.badge-show{font-size:9px;font-weight:800;letter-spacing:.12em;color:#7c2d12;background:linear-gradient(120deg,#fff6df,#ffe6a8);border:1px solid #f5cf7e;padding:5px 10px;border-radius:999px;text-transform:uppercase;white-space:nowrap;box-shadow:0 4px 12px -8px rgba(217,119,6,.6)}
+.top-actions{display:flex;align-items:center;gap:6px;margin-left:auto;flex:none}
+.status-pill{display:inline-flex;align-items:center;gap:6px;font-size:10px;font-weight:700;color:#2d6a4f!important;background:#e9f7ef;border:1px solid #cdebd9;padding:5px 9px;border-radius:999px;max-width:230px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.status-pill::before{content:"";width:6px;height:6px;border-radius:50%;background:#22c55e;box-shadow:0 0 0 3px rgba(34,197,94,.15);flex:none}
+.status-pill:empty{display:none}
+.tabnav{display:flex;gap:5px;padding:0 clamp(12px,2.2vw,26px) 9px;max-width:1720px;margin:0 auto;overflow-x:auto;scrollbar-width:none}
+.tabnav::-webkit-scrollbar{display:none}
+.tabbtn{display:inline-flex;align-items:center;gap:7px;padding:7px 12px;border-radius:10px;background:transparent;border:1px solid transparent;color:#5d7268;font-size:11.5px;font-weight:700;white-space:nowrap;transition:background .18s,color .18s,box-shadow .18s,transform .18s;box-shadow:none}
+.tabbtn svg{width:15px;height:15px;flex:none;opacity:.85}
+.tabbtn:hover{background:#eaf5ef;color:var(--forest);transform:none}
+.tabbtn.active{background:linear-gradient(135deg,var(--forest),#1d6d50);color:#fff;border-color:transparent;box-shadow:0 10px 22px -14px rgba(15,61,46,.9),inset 0 1px 0 rgba(255,255,255,.16)}
+.tabbtn.active svg{opacity:1;color:#c8f6d9}
+#scrollProg{height:3px;background:linear-gradient(90deg,var(--mint),var(--sun) 55%,var(--sky));box-shadow:0 0 12px rgba(245,166,35,.55)}
+
+/* ---------- layout ---------- */
+.main{flex:1;min-width:0;width:100%;max-width:1720px;padding:18px clamp(12px,2.2vw,26px) 46px;display:flex;flex-direction:column;gap:16px}
+#tabDash,#tabTumbuh,#tabSens,#tabLab,#tabKalib,#tabTanam,#tabTabel,#tabRescue,#tabRumus{display:flex;flex-direction:column;gap:16px}
+#tabDash.hidden,#tabTumbuh.hidden,#tabSens.hidden,#tabLab.hidden,#tabKalib.hidden,#tabTanam.hidden,#tabTabel.hidden,#tabRescue.hidden,#tabRumus.hidden{display:none}
+
+/* ---------- sidebar ---------- */
+#sidebar{width:334px;flex:none;background:linear-gradient(180deg,rgba(255,255,255,.96),rgba(247,251,249,.95));backdrop-filter:blur(16px);border-right:1px solid var(--line);position:sticky;top:104px;align-self:flex-start;max-height:calc(100vh - 114px);display:flex;flex-direction:column;z-index:32;box-shadow:12px 0 40px -40px rgba(15,61,46,.5)}
+.side-head{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:15px 16px 14px;background:radial-gradient(220px 120px at 100% 0%,rgba(123,216,174,.28),transparent 70%),linear-gradient(135deg,#0b2e22,#17624a);color:#fff;border-bottom:1px solid rgba(255,255,255,.12)}
+.side-eyebrow{font-size:9px;letter-spacing:.24em;text-transform:uppercase;color:#9fe0be;font-weight:800;margin-bottom:2px}
+.side-head h2{font-family:var(--font-display);font-size:22px;font-weight:800;line-height:1.05;letter-spacing:-.015em;color:#f3fff8}
+.side-close{background:rgba(255,255,255,.12);border-color:rgba(255,255,255,.2);color:#fff;box-shadow:none}
+.side-scroll{overflow-y:auto;padding:12px;display:flex;flex-direction:column;gap:11px;flex:1;overscroll-behavior:contain}
+.side-card{background:#fff;border:1px solid var(--line);border-radius:16px;padding:12px;box-shadow:var(--shadow-xs);animation:fadeUp .45s both}
+.side-card:nth-child(2){animation-delay:.06s}.side-card:nth-child(3){animation-delay:.12s}
+.side-title{display:flex;align-items:flex-start;gap:8px;margin-bottom:10px}
+.step{width:25px;height:25px;border-radius:8px;background:linear-gradient(135deg,#e4f6ec,#f2fcf7);border:1px solid #d3ecdd;color:#1d6b50;font-size:9.5px;font-weight:800;display:grid;place-items:center;font-family:var(--font-mono);flex:none}
+.side-title h3{font-size:12px;font-weight:800;color:var(--forest);line-height:1.2;margin:0}
+.side-title p{font-size:9.5px;color:#7f9388;margin-top:2px;line-height:1.3}
+.side-note{font-size:10px;color:#74897e;line-height:1.45}
+.src-options{display:grid;gap:6px}
+.src-opt{position:relative;display:flex;align-items:center;gap:8px;padding:8px;border:1px solid var(--line);border-radius:12px;background:#fafdfb;cursor:pointer;transition:.18s ease}
+.src-opt:hover{border-color:#c2ddcd;background:#f5fcf8}
+.src-opt:has(input:checked){border-color:#8fd3ac;background:linear-gradient(135deg,#f1fcf6,#fff);box-shadow:0 0 0 3px rgba(47,158,107,.08)}
+.src-opt input{position:absolute;opacity:0;width:1px;height:1px}
+.src-ic{width:29px;height:29px;border-radius:9px;background:#e9f6ef;color:var(--forest);display:grid;place-items:center;flex:none}
+.src-ic svg{width:16px;height:16px}
+.src-opt b{display:block;font-size:10.5px;color:#2d4a3e;line-height:1.2;font-weight:800}
+.src-opt small{display:block;font-size:9px;color:#84988d;line-height:1.3;margin-top:1px}
+.radio-dot{width:15px;height:15px;border:2px solid #c5d8cc;border-radius:50%;margin-left:auto;position:relative;flex:none;transition:.18s}
+.src-opt input:checked ~ .radio-dot{border-color:var(--leaf)}
+.src-opt input:checked ~ .radio-dot::after{content:"";position:absolute;inset:2px;background:var(--leaf);border-radius:50%}
+.upload-box{display:flex;align-items:center;gap:8px;padding:8px;border:1px dashed #c4dccd;border-radius:12px;background:#fbfdfc;cursor:pointer;margin-top:7px;transition:.18s ease;color:#6d8579}
+.upload-box:hover{border-color:var(--leaf);background:#f3fbf7;color:var(--forest)}
+.upload-box svg{width:19px;height:19px;flex:none;color:var(--leaf)}
+.upload-box b{display:block;font-size:10.5px;color:#3d5a4c;line-height:1.2}
+.upload-box small{display:block;font-size:9px;color:#84988d}
+.upload-box input{position:absolute;width:1px;height:1px;opacity:0}
+.upload-box:has(input:disabled){opacity:.55;cursor:not-allowed}
+.field-label{display:block;font-size:9px;font-weight:800;text-transform:uppercase;letter-spacing:.09em;color:#7b8f84;margin:9px 0 5px}
+.input-wrap{position:relative;display:flex;align-items:center}
+.input-wrap>svg{position:absolute;left:10px;top:50%;transform:translateY(-50%);width:14px;height:14px;color:#6d8579;pointer-events:none}
+.input-wrap input{padding-left:32px!important}
+.input-wrap.grow{flex:1;min-width:0}
+#tglTanam,#inpCari,#inpLat,#inpLon,#inpLuas,#inpProd24,#inpHarga,#selSistem{width:100%;height:38px;border:1px solid var(--line);border-radius:10px;background:#fff;font-size:11.5px;font-weight:600;color:#2d4a3e;padding:0 10px;box-shadow:var(--shadow-xs);transition:.18s;outline:none}
+#tglTanam{font-weight:700}
+#tglTanam:focus,#inpCari:focus,#inpLat:focus,#inpLon:focus,#inpLuas:focus,#inpProd24:focus,#inpHarga:focus,#selSistem:focus{border-color:var(--leaf);box-shadow:0 0 0 3px rgba(47,158,107,.13)}
+#inpHarga,#selSistem{width:auto;height:32px;font-size:10.5px;padding:0 8px}
+.scen-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:5px;margin-bottom:7px}
+.chip{display:inline-flex;align-items:center;justify-content:center;gap:5px;background:#fff;border:1px solid var(--line);border-radius:10px;padding:6px 9px;font-size:10.5px;font-weight:700;color:#466356;transition:.18s ease;box-shadow:var(--shadow-xs)}
+.chip:hover{border-color:#a9d6bb;background:#f7fdfa;transform:translateY(-1px)}
+.chip.on{background:linear-gradient(135deg,var(--forest),#26805f);color:#fff;border-color:transparent;box-shadow:0 8px 18px -12px rgba(15,61,46,.85)}
+.chip.scen{display:flex;flex-direction:column;align-items:flex-start;gap:1px;padding:7px 8px;border-radius:10px;line-height:1.1;text-align:left}
+.chip.scen b{font-size:11.5px;font-weight:800;font-family:var(--font-mono);color:var(--forest);letter-spacing:-.02em}
+.chip.scen span{font-size:8.5px;font-weight:700;color:#82968a;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%}
+.chip.scen:hover b{color:var(--forest)}
+.chip.scen.on b{color:#ecfff5}
+.chip.scen.on span{color:#a9e2c3}
+.chip.scen.on:hover{transform:translateY(-1px)}
+.chip.scen.custom{grid-column:span 3;flex-direction:row;align-items:center;justify-content:center;gap:6px;margin-top:1px}
+.scen-info{display:flex;align-items:center;gap:8px;padding:8px 9px;border:1px solid #d6e8dd;border-radius:11px;background:linear-gradient(135deg,#f5fcf8,#fff);font-size:10px;min-height:42px}
+.scen-dot{width:8px;height:8px;border-radius:50%;background:var(--leaf);box-shadow:0 0 0 4px rgba(47,158,107,.12);flex:none}
+.scen-info b{display:block;font-size:10.5px;color:var(--forest);line-height:1.2}
+.scen-info small{display:block;font-size:9px;color:#7f9388;line-height:1.3;margin-top:1px}
+.scen-info .tag{margin-left:auto;font-family:var(--font-mono);font-size:9px;font-weight:700;color:#1d6b50;background:#e5f6ed;padding:3px 7px;border-radius:999px;white-space:nowrap}
+#btnRun{margin-top:2px}
+#panelParam{display:grid;gap:6px;margin-top:8px}
+#panelParam details{border:1px solid var(--line);border-radius:10px;background:#fbfdfc;overflow:hidden}
+#panelParam details summary{padding:7px 9px;font-size:10px;font-weight:800;color:#4c6a5c;display:flex;align-items:center;justify-content:space-between}
+#panelParam details[open] summary{background:#f2faf6;color:var(--forest)}
+#panelParam details summary::after{content:"+";font-weight:800;color:#8ea196}
+#panelParam details[open] summary::after{content:"−"}
+#panelParam .pinput{border:1px solid #dce8e1;border-radius:7px;padding:4px 6px;font-size:10px;background:#fff;width:100%;color:#334d41;transition:.15s}
+#panelParam .pinput:focus{border-color:var(--leaf);box-shadow:0 0 0 2px rgba(47,158,107,.12);outline:none}
+#panelParam label{font-size:8.5px;color:#84988d}
+
+/* ---------- hero / welcome ---------- */
+#welcome{position:relative;display:grid;grid-template-columns:minmax(0,1.4fr) minmax(260px,.6fr);gap:clamp(18px,3vw,38px);align-items:center;border-radius:26px;padding:clamp(20px,3vw,34px) clamp(20px,3.4vw,40px);background:radial-gradient(600px 280px at 92% -30%,rgba(123,216,174,.34),transparent 62%),radial-gradient(420px 260px at 0% 120%,rgba(14,165,233,.28),transparent 62%),linear-gradient(120deg,#0a2c20 0%,#12543d 52%,#0b4d62 118%);color:#f2fff8;box-shadow:0 34px 80px -48px rgba(7,39,27,.95),inset 0 1px 0 rgba(255,255,255,.12);overflow:hidden;animation:fadeUp .65s ease both}
+#welcome::before{content:"";position:absolute;inset:0;background-image:linear-gradient(rgba(255,255,255,.045) 1px,transparent 1px),linear-gradient(90deg,rgba(255,255,255,.045) 1px,transparent 1px);background-size:42px 42px;mask-image:radial-gradient(circle at 70% 40%,#000 0%,transparent 72%);pointer-events:none}
+#welcome::after{content:"";position:absolute;width:340px;height:340px;right:-80px;top:-150px;border-radius:50%;border:1px solid rgba(197,245,214,.18);box-shadow:0 0 0 40px rgba(197,245,214,.04),0 0 0 80px rgba(197,245,214,.03);pointer-events:none}
+.hero-content{position:relative;z-index:2;max-width:720px}
+.hero-eyebrow{display:inline-flex;align-items:center;gap:7px;font-size:9px;font-weight:800;letter-spacing:.2em;text-transform:uppercase;color:#b7f0cb;margin-bottom:9px}
+.hero-eyebrow.dark{color:#2b6a4e;margin-bottom:6px}
+.live-dot{width:6px;height:6px;border-radius:50%;background:#4ade80;box-shadow:0 0 0 3px rgba(74,222,128,.18);animation:livePulse 2.4s ease-in-out infinite;flex:none}
+@keyframes livePulse{50%{opacity:.5;transform:scale(.85)}}
+#welcome h2{font-family:var(--font-display);font-size:clamp(25px,3.15vw,42px);font-weight:800;line-height:1.03;letter-spacing:-.025em;color:#f7fffb;margin:0}
+#welcome h2 em{font-style:italic;color:#ffd166;text-shadow:0 8px 32px rgba(255,209,102,.18)}
+.hero-lead{font-size:12px;line-height:1.6;color:#c8e9d8;max-width:590px;margin-top:11px}
+.hero-actions{display:flex;flex-wrap:wrap;gap:8px;margin-top:17px}
+.wbtn{display:inline-flex;align-items:center;gap:7px;font-size:11.5px;font-weight:800;padding:9px 14px;border-radius:10px;border:1px solid rgba(255,255,255,.22);background:rgba(255,255,255,.1);color:#f2fff8;transition:.18s ease;backdrop-filter:blur(5px);box-shadow:inset 0 1px 0 rgba(255,255,255,.12)}
+.wbtn svg{width:14px;height:14px}
+.wbtn:hover{background:rgba(255,255,255,.2);transform:translateY(-1px);border-color:rgba(255,255,255,.34)}
+.wbtn.solid{background:linear-gradient(135deg,#f8b23c,#e98b05);border-color:transparent;color:#3a1c00;box-shadow:0 12px 26px -14px rgba(245,166,35,.85),inset 0 1px 0 rgba(255,255,255,.45)}
+.wbtn.solid:hover{background:linear-gradient(135deg,#ffc255,#f09a0d);filter:brightness(1.02)}
+#welcome>.hero-close{position:absolute;right:14px;top:14px;z-index:4;width:30px;height:30px;border-radius:9px;display:grid;place-items:center;background:rgba(255,255,255,.12);border:1px solid rgba(255,255,255,.2);color:#d7f5e5;transition:.18s}
+.hero-close svg{width:14px;height:14px}
+.hero-close:hover{background:rgba(255,255,255,.22);color:#fff}
+.hero-panel{position:relative;z-index:2;display:flex;flex-direction:column;gap:9px;padding:13px;border-radius:18px;background:rgba(5,28,19,.34);border:1px solid rgba(255,255,255,.16);backdrop-filter:blur(12px);box-shadow:inset 0 1px 0 rgba(255,255,255,.12)}
+.hero-panel-head{display:flex;justify-content:space-between;align-items:center;gap:8px;font-size:9px;font-weight:800;letter-spacing:.1em;text-transform:uppercase;color:#a9e2c3}
+.hero-panel-head>span{display:inline-flex;align-items:center;gap:6px}
+.hero-panel-head em{font-style:normal;font-family:var(--font-mono);font-size:9px;background:rgba(197,245,214,.14);border:1px solid rgba(197,245,214,.16);color:#d8ffe9;padding:3px 7px;border-radius:999px;white-space:nowrap;max-width:150px;overflow:hidden;text-overflow:ellipsis}
+.hero-facts{display:grid;grid-template-columns:1fr 1fr;gap:7px}
+.hero-fact{background:rgba(2,20,13,.32);border:1px solid rgba(255,255,255,.09);border-radius:11px;padding:8px 9px;min-width:0}
+.hero-fact.wide{grid-column:span 2}
+.hero-fact span{display:block;font-size:8.5px;font-weight:700;letter-spacing:.04em;color:#9dc8b2;line-height:1.3}
+.hero-fact b{display:block;font-family:var(--font-mono);font-size:13px;font-weight:700;color:#fff;margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.hero-meter{height:4px;border-radius:99px;background:rgba(255,255,255,.12);overflow:hidden}
+.hero-meter i{display:block;height:100%;border-radius:inherit;background:linear-gradient(90deg,#7bd8ae,#ffd166);transition:width .8s cubic-bezier(.2,.8,.2,1)}
+.hero-panel-note{font-size:8.5px;color:#94bda8;line-height:1.4}
+
+/* ---------- section headers ---------- */
+.section-bar{display:flex;align-items:flex-end;justify-content:space-between;gap:12px;padding:2px 2px 0}
+.section-kicker{font-size:9px;letter-spacing:.2em;text-transform:uppercase;font-weight:800;color:#7a9084;margin-bottom:3px}
+.section-title{font-family:var(--font-display);font-size:22px;font-weight:800;color:var(--forest);letter-spacing:-.02em;line-height:1.05}
+.section-badge{display:inline-flex;align-items:center;gap:6px;font-size:10px;font-weight:800;color:#1d6b50;background:#e8f7ee;border:1px solid #cfeedd;padding:5px 10px;border-radius:999px;white-space:nowrap;box-shadow:var(--shadow-xs);max-width:280px;overflow:hidden;text-overflow:ellipsis}
+.section-badge::before{content:"";width:6px;height:6px;border-radius:50%;background:var(--leaf);flex:none}
+
+/* ---------- panels & charts ---------- */
+.panel{background:linear-gradient(180deg,rgba(255,255,255,.97),rgba(250,253,251,.92));border:1px solid var(--line);border-radius:22px;box-shadow:var(--shadow-sm);padding:18px;transition:box-shadow .22s ease,border-color .22s ease}
+.panel:hover{box-shadow:var(--shadow-md);border-color:#d2e5d9}
+.panel-head{display:flex;align-items:flex-start;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-bottom:14px}
+.panel-head h3{font-family:var(--font-display);font-size:18px;font-weight:800;color:var(--forest);line-height:1.12;letter-spacing:-.015em;margin:0}
+.panel-head p,.panel-sub{font-size:10.5px;color:#7b8f84;line-height:1.45;margin-top:3px;max-width:760px}
+.meta-chip{display:inline-flex;align-items:center;gap:5px;font-size:9.5px;font-weight:800;letter-spacing:.04em;color:#1d6b50;background:#eaf7f0;border:1px solid #d2ecdd;padding:4px 9px;border-radius:999px;white-space:nowrap;font-family:var(--font-mono)}
+.meta-chip.meta-soft{color:#5d7268;background:#f3f7f5;border-color:#e1ebe5}
+.meta-chip.meta-sky{color:#0369a1;background:#eaf7ff;border-color:#cfeaf9}
+.eyebrow{font-size:9px;font-weight:800;letter-spacing:.14em;text-transform:uppercase;color:#7b8f84}
+.panel>.eyebrow{margin-bottom:6px}
+.chart-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:18px 22px}
+.chart-grid.two{margin:0}
+.chart-grid.two>.panel{min-width:0}
+.chart-title{display:flex;align-items:center;gap:6px;font-size:10.5px!important;font-weight:800!important;color:#4c675a!important;letter-spacing:.01em;margin:0 0 7px!important;text-align:left!important}
+.chart-title::before{content:"";width:6px;height:6px;border-radius:2px;background:var(--leaf);flex:none}
+.chart-title span{font-weight:600;color:#8da196;font-size:9.5px}
+.chart-box{position:relative;height:260px;min-width:0}
+.chart-box.tall{height:290px}
+.chart-box.xl{height:340px}
+@media(max-width:767px){.chart-grid{grid-template-columns:1fr}.chart-box{height:230px}.chart-box.tall{height:250px}.chart-box.xl{height:280px}}
+
+/* ---------- KPI cards ---------- */
+.kpi-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.kpi-grid.four{grid-template-columns:repeat(2,minmax(0,1fr))}
+@media(min-width:768px){.kpi-grid.four{grid-template-columns:repeat(4,minmax(0,1fr))}}
+@media(min-width:900px){.kpi-grid{grid-template-columns:repeat(3,minmax(0,1fr))}}
+@media(min-width:1360px){.kpi-grid{grid-template-columns:repeat(6,minmax(0,1fr))}}
+@keyframes fadeUp{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:none}}
+.kpi{position:relative;overflow:hidden;border:1px solid var(--line);border-top:1px solid var(--line);border-radius:18px;padding:13px 14px 12px;background:linear-gradient(165deg,#fff 0%,#f8fcfa 100%);box-shadow:var(--shadow-sm);--kpi:#2f9e6b;--kpi-soft:#e6f7ee;transition:transform .2s ease,box-shadow .2s ease,border-color .2s ease;min-height:118px;animation:fadeUp .45s both}
+.kpi:nth-child(2){animation-delay:.04s}.kpi:nth-child(3){animation-delay:.08s}.kpi:nth-child(4){animation-delay:.12s}.kpi:nth-child(5){animation-delay:.16s}.kpi:nth-child(6){animation-delay:.2s}
+.kpi::before{content:"";position:absolute;left:0;top:15px;bottom:15px;width:3px;border-radius:3px;background:var(--kpi);opacity:.9}
+.kpi::after{content:"";position:absolute;right:-34px;top:-42px;width:112px;height:112px;border-radius:50%;background:radial-gradient(circle,var(--kpi-soft),transparent 70%);opacity:.9;pointer-events:none}
+.kpi:hover{transform:translateY(-3px);box-shadow:0 20px 44px -32px rgba(10,32,24,.6);border-color:#cfe3d7}
+.kpi-head{display:flex;align-items:center;gap:7px;margin-bottom:7px;position:relative;z-index:1}
+.kpi-ic{width:28px;height:28px;border-radius:9px;background:var(--kpi-soft);color:var(--kpi);display:grid;place-items:center;flex:none;border:1px solid rgba(255,255,255,.7);box-shadow:inset 0 1px 0 rgba(255,255,255,.6)}
+.kpi-ic svg{width:15px;height:15px}
+.kpi-label{font-size:9px;font-weight:800;letter-spacing:.11em;text-transform:uppercase;color:#7a8f84;line-height:1.2}
+.kpi-value{font-family:var(--font-mono);font-size:clamp(20px,1.7vw,26px);font-weight:700;letter-spacing:-.04em;color:#14332a;line-height:1.08;position:relative;z-index:1}
+.kpi-sub{font-size:9.5px;line-height:1.4;color:#6b8176;margin-top:4px;position:relative;z-index:1}
+.kpi.k-red{--kpi:#dc2626;--kpi-soft:#fee8e8}
+.kpi.k-amber{--kpi:#d97706;--kpi-soft:#fff1dc}
+.kpi.k-sun{--kpi:#f59e0b;--kpi-soft:#fff6e0}
+.kpi.k-sky{--kpi:#0284c7;--kpi-soft:#e2f4ff}
+.kpi.k-valid{--kpi:#16a34a;--kpi-soft:#e3f8e9}
+.kpi .val-neutral{color:#2d6a4f}.kpi .val-danger{color:#dc2626}
+
+/* ---------- tables ---------- */
+.table-wrap{overflow:auto;border:1px solid var(--line);border-radius:14px;background:#fff;max-height:560px;box-shadow:var(--shadow-xs)}
+.table-wrap.tall{max-height:430px}
+.table-wrap::-webkit-scrollbar{width:8px;height:8px}
+.panel .data-table{width:100%;border-collapse:separate;border-spacing:0;font-size:10.5px;font-variant-numeric:tabular-nums}
+.panel .data-table thead th{position:sticky;top:0;z-index:3;background:linear-gradient(135deg,#0f3d2e,#1e6a4e);color:#eafff4;font-size:8.5px;letter-spacing:.07em;text-transform:uppercase;padding:9px 11px;text-align:left;white-space:nowrap;border:0;border-bottom:1px solid rgba(255,255,255,.12)}
+.panel .data-table td{padding:8px 11px;border:0;border-bottom:1px solid #eef4f0;color:#3f554b;white-space:nowrap;background:transparent}
+.panel .data-table tbody tr:nth-child(even){background:#fbfdfc}
+.panel .data-table tbody tr:hover{background:#f0faf4}
+.panel .data-table tbody tr.is-active{background:#fff8e8;box-shadow:inset 3px 0 0 var(--sun)}
+.panel .data-table tbody tr.is-best{background:#eefbf4;box-shadow:inset 3px 0 0 var(--leaf)}
+.panel .data-table tbody tr.is-best:hover{background:#e6f9ef}
+.panel .data-table.compact{font-size:10px}
+.panel .data-table.compact td{padding:6px 9px}
+.panel .data-table td.num,.panel .data-table th.num{font-family:var(--font-mono)}
+.btn-mini{padding:4px 9px;font-size:9px;border-radius:7px;background:linear-gradient(135deg,var(--forest),#1f7d59);color:#fff;font-weight:800;border:none;cursor:pointer;transition:.15s}
+.btn-mini:hover{filter:brightness(1.08);transform:translateY(-1px)}
+.region-note{font-size:10.5px;color:#566e61;background:linear-gradient(135deg,#f2fbf6,#fff);border:1px solid #d9ede1;border-radius:10px;padding:8px 10px;margin-top:10px;line-height:1.5}
+
+/* ---------- weather module ---------- */
+.weather-grid{display:grid;grid-template-columns:1fr 1fr 1.1fr;gap:16px}
+.weather-now{display:flex;align-items:center;gap:14px}
+.weather-temp{font-family:var(--font-mono);font-size:30px;font-weight:700;color:var(--skydeep);line-height:1;margin-top:2px;letter-spacing:-.04em}
+.score-card{display:flex;align-items:center;gap:12px}
+.score-card>svg{flex:none}
+.note-list{font-size:10.5px;line-height:1.55;color:#5d7268;display:grid;gap:5px;list-style:none;padding-left:0}
+.note-list li{position:relative;padding-left:14px}
+.note-list li::before{content:"";position:absolute;left:0;top:.5em;width:5px;height:5px;border-radius:50%;background:var(--leaf)}
+.forecast-form{display:flex;align-items:flex-end;gap:10px;flex-wrap:wrap}
+.forecast-form>div:not(.loc-field){width:112px}
+.forecast-form>div:nth-child(4){width:132px}
+.forecast-form .loc-field{flex:1;min-width:280px}
+.forecast-form .field-label{margin-top:0}
+.forecast-fetch{height:38px}
+.search-row{display:flex;gap:6px;align-items:center}
+.search-results{display:flex;flex-wrap:wrap;gap:5px;margin-top:6px}
+.search-results .geo{font-size:10px;padding:5px 8px;border-radius:8px}
+.day-grid{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:7px}
+.daycard{position:relative;overflow:hidden;border:1px solid var(--line);border-radius:14px;padding:9px 7px;background:linear-gradient(180deg,#fff,#f8fcfa);box-shadow:var(--shadow-xs);text-align:center;transition:transform .18s,box-shadow .18s;animation:fadeUp .45s both;--day:#2f9e6b}
+.daycard::before{content:"";position:absolute;inset:0 0 auto;height:3px;background:var(--day);opacity:.85}
+.daycard.s-great{--day:#059669}.daycard.s-good{--day:#65a30d}.daycard.s-mid{--day:#d97706}.daycard.s-low{--day:#dc2626}
+.daycard:hover{transform:translateY(-3px);box-shadow:0 16px 32px -24px rgba(2,132,199,.55);border-color:#cfe3ec}
+.daycard .badge{font-size:8.5px;padding:2px 6px}
+.tag-assume{font-size:8.5px;font-weight:800;color:#0369a1;background:#eaf7ff;border:1px solid #cfeaf9;padding:2px 6px;border-radius:999px;white-space:nowrap;letter-spacing:.04em}
+.info-strip{display:flex;align-items:flex-start;gap:8px;font-size:10px;border-radius:10px;background:#eef9ff;border:1px solid #cfeaf9;padding:8px;margin-top:7px;line-height:1.45;color:#0c4a6e}
+.info-strip.hidden{display:none}
+
+/* ---------- rescue module ---------- */
+.rescue-intro{display:grid;grid-template-columns:minmax(0,1.25fr) minmax(0,.75fr);gap:20px;align-items:start}
+.rescue-copy h3{font-family:var(--font-display);font-size:24px;font-weight:800;color:var(--forest);line-height:1.08;margin:0 0 7px;letter-spacing:-.02em}
+.rescue-copy p{font-size:11.5px;line-height:1.6;color:#657b70;max-width:720px}
+.rescue-actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}
+.rescue-side{display:grid;gap:10px}
+.rescue-mini{border:1px solid var(--line);border-radius:15px;background:linear-gradient(180deg,#fbfdfc,#f7fbf9);padding:11px}
+.chip-row{display:flex;gap:5px;flex-wrap:wrap;margin-top:6px}
+.chip-row .chip{font-size:10px;padding:5px 8px;border-radius:8px}
+.slider-row{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:10px}
+.slider-row label{font-size:9.5px;font-weight:700;color:#5d7268;display:block}
+.slider-row b{font-family:var(--font-mono);color:var(--forest)}
+.meta-list{display:flex;flex-wrap:wrap;gap:4px;font-size:9.5px;color:#5d7268;margin-top:6px}
+.meta-list>span{background:#fff;border:1px solid var(--line);border-radius:8px;padding:4px 7px;line-height:1.35}
+.advice-box{margin-top:9px;border:1px solid #ccebd9;background:#f0fbf5;border-radius:10px;padding:9px}
+.advice-box ul{list-style:disc;margin:5px 0 0 16px;font-size:10px;line-height:1.5;color:#5d7268}
+.tuas-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
+.tuas-card{border:1px solid var(--line);border-radius:16px;padding:13px;background:linear-gradient(180deg,#fff,#f9fcfb);box-shadow:var(--shadow-xs);transition:.2s ease}
+.tuas-card.on{border-color:#8fd5ae;background:linear-gradient(180deg,#f2fcf7,#fff);box-shadow:0 0 0 3px rgba(47,158,107,.08),var(--shadow-sm)}
+.tuas-head{display:flex;align-items:center;gap:7px;justify-content:space-between}
+.tuas-head>p{flex:1;font-size:11px;font-weight:800;color:var(--forest);line-height:1.25;margin:0}
+.tuas-head small{font-weight:700;color:#8da196;font-size:9px;margin-left:3px}
+.tuas-num{width:22px;height:22px;border-radius:7px;background:#e8f6ef;color:#1d6b50;font-family:var(--font-mono);font-size:9.5px;font-weight:800;display:grid;place-items:center;flex:none}
+.tuas-num.plus{background:#fff5e2;color:#b45309}
+.tuas-desc{font-size:10px;line-height:1.55;color:#71867b;margin-top:8px}
+.tuas-desc b{color:#3d5a4c}
+.tuas-slider{font-size:9.5px;font-weight:700;color:#5d7268;display:block;margin-top:8px}
+.tuas-slider b{font-family:var(--font-mono);color:var(--forest)}
+.radio-list{display:grid;gap:4px;margin-top:7px}
+.radio-list label{display:flex;align-items:center;gap:6px;font-size:9.5px;font-weight:600;color:#5d7268;cursor:pointer;line-height:1.3}
+.radio-list label span{color:#8da196;font-weight:600;font-size:8.5px}
+.radio-list input{accent-color:var(--leaf);width:12px;height:12px}
+.tuas-bonus{margin-top:10px;padding-top:9px;border-top:1px dashed #dbe7df}
+.tuas-bonus .tuas-head{margin-bottom:0}
+.econ-controls{display:flex;align-items:center;gap:7px;flex-wrap:wrap}
+.econ-controls label{font-size:9.5px;font-weight:700;color:#5d7268;display:flex;align-items:center;gap:5px}
+.econ-controls .meta-chip b{font-family:var(--font-mono)}
+
+/* ---------- growth module ---------- */
+.growth-toolbar{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin-bottom:9px}
+.gbtn{display:inline-flex;align-items:center;gap:6px;font-size:10.5px;font-weight:800;padding:7px 12px;border-radius:9px;color:#fff;background:linear-gradient(135deg,var(--forest),#1f7d59);transition:.16s;border:none;cursor:pointer;box-shadow:0 6px 16px -12px rgba(15,61,46,.9)}
+.gbtn svg{width:13px;height:13px}
+.gbtn:hover{filter:brightness(1.08);transform:translateY(-1px)}
+.gbtn.ghost{background:#fff;color:var(--forest);border:1px solid var(--line);box-shadow:var(--shadow-xs)}
+.gbtn.ghost:hover{background:#f4fbf7}
+.speed-group{display:flex;align-items:center;gap:2px;background:#f2f8f4;border:1px solid var(--line);border-radius:9px;padding:2px}
+.gspd{font-size:9.5px;font-weight:800;padding:4px 8px;border-radius:6px;border:0;color:#6b8176;background:transparent;cursor:pointer;transition:.15s;font-family:var(--font-mono)}
+.gspd:hover{background:#e5f3eb;color:var(--forest)}
+.gspd.on{background:var(--forest);color:#fff;box-shadow:0 4px 10px -6px rgba(15,61,46,.9)}
+.scrub-wrap{flex:1;min-width:190px;display:flex;align-items:center;gap:9px;margin-left:4px}
+.g-hst{font-size:10px;font-weight:800;color:var(--forest);white-space:nowrap;font-family:var(--font-mono);background:#eef8f2;border:1px solid #d9ede1;padding:4px 8px;border-radius:7px}
+.phase-row{display:flex;flex-wrap:wrap;gap:4px;margin:7px 0}
+.gfase{font-size:9.5px;font-weight:700;padding:5px 9px;border-radius:999px;border:1px solid var(--line);color:#5d7268;background:#fff;cursor:pointer;transition:.16s;line-height:1.2}
+.gfase .num{font-family:var(--font-mono);font-size:8.5px;color:#8da196;margin-left:3px}
+.gfase:hover{border-color:#a9d6bb;background:#f7fdfa}
+.gfase.aktif{background:linear-gradient(135deg,var(--forest),#1f7d59);color:#fff;border-color:transparent;box-shadow:0 0 0 2px rgba(245,166,35,.45)}
+.gfase.aktif .num{color:#b9f0d2}
+.readout-row{display:flex;flex-wrap:wrap;gap:4px;margin:6px 0 9px}
+.gbaca{font-size:9.5px;font-weight:700;padding:4px 8px;border-radius:8px;background:#f2f8f4;border:1px solid #e2ede7;color:#6b8176}
+.gbaca b{color:var(--forest);font-family:var(--font-mono);margin-left:2px}
+.growth-stage{margin-top:2px;border-radius:16px;overflow:hidden;border:1px solid #173b2e;background:#0b1f17;box-shadow:inset 0 1px 0 rgba(255,255,255,.08),0 20px 40px -34px rgba(0,0,0,.8)}
+#growthCanvas{height:460px;display:block;width:100%}
+.legend-row{display:flex;flex-wrap:wrap;gap:4px 14px;margin-top:9px;font-size:9.5px;color:#71867b}
+#gLegend .lg{display:inline-flex;align-items:center;gap:5px}
+#gLegend .lg i{width:10px;height:10px;border-radius:3px;display:inline-block}
+
+/* ---------- footer ---------- */
+#foot{border-top:1px solid var(--line);margin-top:4px;padding:22px 4px 8px;color:#5d7268;font-size:11px;line-height:1.65}
+#foot .brand{font-size:18px;font-weight:800;color:var(--forest);font-family:var(--font-display)}
+#foot .fchip{display:inline-block;font-size:9.5px;font-weight:700;background:#f0f7f3;border:1px solid #dbe7df;color:#466356;border-radius:999px;padding:3px 8px;margin:2px 3px 2px 0}
+#foot kbd{background:#f0f7f3;border:1px solid #cbd5e1;border-bottom-width:2px;border-radius:5px;padding:1px 6px;font-size:10px;font-family:var(--font-mono)}
+
+/* ---------- tour / toast / misc ---------- */
+#tourCard{background:#fff;border-radius:18px;border:1px solid var(--line);box-shadow:0 30px 70px -24px rgba(0,0,0,.55);padding:16px 18px}
+#tourCard h4{font-size:18px;color:var(--forest);font-weight:800;margin:6px 0 4px}
+#tourCard p{font-size:11.5px;color:#5d7268;line-height:1.55}
+#tourSpot{border-radius:16px;border:2px solid var(--sun);box-shadow:0 0 0 9999px rgba(7,20,14,.62),0 0 38px rgba(245,166,35,.5)}
+#toasts{right:18px;bottom:72px;gap:8px;max-width:340px}
+.toast{padding:10px 14px;border-radius:12px;font-size:11.5px;font-weight:700;box-shadow:0 16px 34px -16px rgba(0,0,0,.5);border-left:3px solid rgba(255,255,255,.55)}
+.toast.ok{background:linear-gradient(120deg,var(--canopy),var(--leaf))}
+.toast.info{background:linear-gradient(120deg,#075985,#0ea5e9)}
+.toast.err{background:linear-gradient(120deg,#991b1b,var(--danger))}
+#btnTop{position:fixed;right:18px;bottom:18px;z-index:50;width:42px;height:42px;border-radius:14px;display:grid;place-items:center;background:rgba(15,61,46,.92);color:#fff;border:1px solid rgba(255,255,255,.14);box-shadow:0 16px 30px -18px rgba(0,0,0,.7);backdrop-filter:blur(8px);opacity:0;pointer-events:none;transform:translateY(10px);transition:.25s ease}
+#btnTop svg{width:18px;height:18px}
+#btnTop.show{opacity:1;pointer-events:auto;transform:none}
+#btnTop:hover{background:var(--forest);transform:translateY(-2px)}
+.spin{border:2px solid rgba(255,255,255,.35);border-top-color:#fff;width:13px;height:13px}
+.tab-anim{animation:tabIn .4s cubic-bezier(.2,.8,.2,1)}
+@keyframes tabIn{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:none}}
+.reveal{opacity:0;transform:translateY(18px);transition:opacity .6s ease,transform .6s cubic-bezier(.2,.7,.2,1)}
+.reveal.on{opacity:1;transform:none}
+#backdrop{z-index:56;background:rgba(8,28,20,.5);backdrop-filter:blur(3px)}
+input[type=range]{height:6px;border-radius:6px;background:linear-gradient(90deg,var(--mint),var(--sky));appearance:none;outline:none;margin-top:5px}
+input[type=range]::-webkit-slider-thumb{appearance:none;width:17px;height:17px;border-radius:50%;background:var(--forest);border:3px solid #fff;box-shadow:0 2px 8px rgba(10,32,24,.35);cursor:grab;transition:transform .15s}
+input[type=range]::-webkit-slider-thumb:hover{transform:scale(1.16)}
+input[type=range]::-moz-range-thumb{width:14px;height:14px;border-radius:50%;background:var(--forest);border:3px solid #fff;box-shadow:0 2px 8px rgba(10,32,24,.35);cursor:grab}
+.switch{width:40px;height:23px}
+.switch .sl{background:#cfdcd4}
+.switch .sl:before{width:17px;height:17px;left:3px;top:3px}
+.switch input:checked + .sl{background:linear-gradient(135deg,var(--leaf),var(--canopy))}
+.switch input:checked + .sl:before{transform:translateX(17px)}
+
+/* dashed default details inside parameter panel from old theme */
+details summary{cursor:pointer;list-style:none}
+details summary::-webkit-details-marker{display:none}
+
+/* ---------- responsive ---------- */
+@media(max-width:1279px){
+  .weather-grid{grid-template-columns:1fr 1fr}
+  .weather-grid>.panel:nth-child(3){grid-column:span 2}
+  .forecast-form>div:not(.loc-field){width:105px}
+  .rescue-intro{grid-template-columns:1fr}
+  .rescue-side{grid-template-columns:1fr 1fr}
+  .tuas-grid{grid-template-columns:1fr 1fr}
+  .tuas-grid .tuas-card:last-child{grid-column:span 2}
+}
+@media(max-width:1023px){
+  #sidebar{position:fixed;left:0;top:0;bottom:0;width:min(356px,88vw);max-height:100vh;z-index:60;transform:translateX(-104%);transition:transform .34s cubic-bezier(.2,.8,.2,1);box-shadow:24px 0 70px -34px rgba(0,0,0,.6)}
+  #sidebar.open{transform:none}
+  .side-scroll{padding-bottom:24px}
+  .main{max-width:none}
+  .rescue-intro{grid-template-columns:1fr}
+  .tuas-grid{grid-template-columns:1fr}
+  .tuas-grid .tuas-card{min-height:0}
+  .tuas-grid .tuas-card:last-child{grid-column:auto}
+}
+@media(max-width:767px){
+  .topbar-inner{padding:9px 12px;gap:8px}
+  .brandmark{width:35px;height:35px;border-radius:11px}
+  .brand-title{font-size:16px}
+  .brand-title .species,.brand-title .suffix,.brand-sub{display:none}
+  .badge-show{display:none!important}
+  .hide-sm{display:none!important}
+  .top-actions .btn-sm span{display:none}
+  .top-actions .btn-sm{padding:8px 10px}
+  .tabnav{padding:0 12px 8px;gap:4px}
+  .tabbtn{padding:6px 10px;font-size:10.5px}
+  .main{padding:12px 12px 38px;gap:12px}
+  #tabDash,#tabTumbuh,#tabSens,#tabLab,#tabKalib,#tabTanam,#tabTabel,#tabRescue,#tabRumus{gap:12px}
+  #welcome{grid-template-columns:1fr;padding:18px 16px 16px;border-radius:20px;gap:14px}
+  #welcome h2{font-size:clamp(23px,7vw,30px)}
+  .hero-lead{font-size:11px}
+  .hero-panel{display:none}
+  .hero-actions{gap:6px;margin-top:13px}
+  .wbtn{font-size:10px;padding:8px 10px}
+  .section-title{font-size:18px}
+  .section-badge{font-size:9px;padding:4px 8px}
+  .panel{padding:13px;border-radius:18px}
+  .panel-head h3{font-size:16px}
+  .panel-head p{font-size:9.5px}
+  .kpi-grid{gap:8px}
+  .kpi-grid.four{grid-template-columns:1fr 1fr}
+  .kpi{min-height:104px;padding:11px 11px 10px;border-radius:15px}
+  .kpi-ic{width:24px;height:24px;border-radius:8px}
+  .kpi-ic svg{width:13px;height:13px}
+  .kpi-label{font-size:8px}
+  .kpi-value{font-size:19px}
+  .kpi-sub{font-size:9px}
+  .weather-grid{grid-template-columns:1fr}
+  .weather-grid>.panel:nth-child(3){grid-column:auto}
+  .forecast-form{gap:7px}
+  .forecast-form .loc-field{min-width:100%}
+  .forecast-form>div:not(.loc-field),.forecast-form>div:nth-child(4){width:calc(50% - 4px)}
+  .forecast-fetch{width:100%}
+  .day-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .slider-row{grid-template-columns:1fr}
+  .rescue-copy h3{font-size:20px}
+  .rescue-side{grid-template-columns:1fr}
+  .growth-toolbar .scrub-wrap{min-width:100%;order:5}
+  #growthCanvas{height:360px}
+  .econ-controls{width:100%}
+  .rescue-mini{padding:9px}
+}
+@media(max-width:430px){
+  .kpi-grid{grid-template-columns:1fr 1fr}
+  .kpi-value{font-size:17px}
+  .kpi-sub{font-size:8.5px}
+  .brand-title{font-size:14px}
+  .tabnav{scroll-snap-type:x proximity;scroll-padding-inline:12px;
+    -webkit-mask-image:linear-gradient(90deg,#000 calc(100% - 26px),transparent 100%);
+    mask-image:linear-gradient(90deg,#000 calc(100% - 26px),transparent 100%)}
+  .tabbtn{scroll-snap-align:center;font-size:10px;padding:7px 9px;gap:5px}
+  .tabbtn svg{width:14px;height:14px}
+}
+@media(prefers-reduced-motion:reduce){
+  *,*::before,*::after{animation-duration:.001s!important;animation-iteration-count:1!important;transition-duration:.001s!important}
+}
+
+/* ==========================================================================
+   THEME LAB — laboratorium skenario & kalibrasi/validasi
+   ========================================================================== */
+.lab-controls{background:
+  radial-gradient(680px 220px at 100% -40%,rgba(14,165,233,.10),transparent 60%),
+  radial-gradient(520px 200px at 0% 130%,rgba(245,166,35,.10),transparent 62%),
+  linear-gradient(180deg,#fbfefc,#f4faf6);border-color:#cfe3d7}
+.lab-actions{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+.lab-monsun{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:8px;margin-bottom:14px}
+.mons-card{position:relative;overflow:hidden;text-align:left;border:1px solid var(--line);border-radius:14px;padding:10px 11px;background:linear-gradient(165deg,#fff,#f7fcf9);cursor:pointer;transition:transform .18s,box-shadow .18s,border-color .18s;box-shadow:var(--shadow-xs);--mc:#2f9e6b}
+.mons-card::before{content:"";position:absolute;left:0;top:0;bottom:0;width:3px;background:var(--mc);opacity:.85}
+.mons-card:hover{transform:translateY(-2px);box-shadow:0 16px 30px -24px rgba(10,32,24,.6);border-color:#bcd8c6}
+.mons-card.on{border-color:transparent;background:linear-gradient(150deg,var(--forest),#1d6d50);box-shadow:0 16px 30px -18px rgba(15,61,46,.9)}
+.mons-card.on .mons-kode,.mons-card.on .mons-nama{color:#eafff4}
+.mons-card.on .mons-per,.mons-card.on .mons-jalur{color:#a9e2c3}
+.mons-card.on .mons-delta{color:#c8f6d9;background:rgba(255,255,255,.10);border-color:rgba(255,255,255,.16)}
+.mons-kode{font-family:var(--font-mono);font-size:14px;font-weight:700;color:var(--forest);letter-spacing:-.03em;line-height:1}
+.mons-nama{font-size:9.5px;font-weight:800;color:#3d6a55;margin-top:3px;letter-spacing:.02em}
+.mons-per{font-size:9px;color:#7b8f84;margin-top:5px;font-weight:600}
+.mons-jalur{font-size:8px;color:#9aab9f;margin-top:1px;font-weight:600}
+.mons-delta{display:inline-block;margin-top:6px;font-family:var(--font-mono);font-size:8.5px;font-weight:700;color:#1d6b50;background:#eaf7f0;border:1px solid #d2ecdd;padding:2px 6px;border-radius:999px}
+.lab-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:11px 14px}
+.lab-ctl{border:1px solid var(--line);border-radius:13px;padding:9px 11px 11px;background:#fff;box-shadow:var(--shadow-xs);transition:border-color .18s,box-shadow .18s}
+.lab-ctl:hover{border-color:#c3dccc}
+.lab-ctl.wide{grid-column:span 2}
+.lab-ctl-head{display:flex;align-items:baseline;justify-content:space-between;gap:8px;margin-bottom:2px}
+.lab-ctl-label{font-size:9.5px;font-weight:800;letter-spacing:.05em;text-transform:uppercase;color:#6b8176}
+.lab-ctl-val{font-family:var(--font-mono);font-size:12px;font-weight:700;color:var(--forest);letter-spacing:-.02em}
+.lab-ctl-val.pos{color:#b45309}.lab-ctl-val.neg{color:#0369a1}
+.lab-ctl input[type=range]{width:100%;margin-top:7px}
+.lab-ctl select,.lab-ctl input[type=number]{width:100%;margin-top:6px;border:1px solid var(--line);border-radius:9px;padding:7px 9px;font-size:11.5px;font-weight:600;color:#2c4438;background:#fbfdfc;font-family:inherit;outline:none;transition:border-color .18s,box-shadow .18s}
+.lab-ctl select:focus,.lab-ctl input[type=number]:focus{border-color:var(--leaf);box-shadow:0 0 0 3px rgba(47,158,107,.14)}
+.lab-ctl-hint{font-size:8.5px;color:#93a79b;margin-top:5px;line-height:1.35}
+.lab-stepper{display:flex;align-items:center;gap:6px;margin-top:6px}
+.lab-stepper button{width:30px;height:30px;border-radius:9px;border:1px solid var(--line);background:#fff;color:var(--forest);font-size:15px;font-weight:800;cursor:pointer;display:grid;place-items:center;transition:.16s;flex:none}
+.lab-stepper button:hover{background:#eaf6ef;border-color:#bcd8c6}
+.lab-stepper button:active{transform:scale(.94)}
+.lab-stepper .step-val{flex:1;text-align:center;font-family:var(--font-mono);font-size:13px;font-weight:700;color:var(--forest)}
+.lab-switch{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-top:8px}
+.lab-switch span{font-size:10.5px;font-weight:700;color:#3f554b}
+.sw{position:relative;width:42px;height:24px;flex:none;cursor:pointer}
+.sw input{position:absolute;opacity:0;width:100%;height:100%;margin:0;cursor:pointer;z-index:2}
+.sw i{position:absolute;inset:0;border-radius:999px;background:#d7e3db;transition:.22s;box-shadow:inset 0 1px 3px rgba(10,32,24,.18)}
+.sw i::after{content:"";position:absolute;left:3px;top:3px;width:18px;height:18px;border-radius:50%;background:#fff;box-shadow:0 2px 5px rgba(10,32,24,.3);transition:.22s}
+.sw input:checked + i{background:linear-gradient(135deg,var(--leaf),var(--canopy))}
+.sw input:checked + i::after{transform:translateX(18px)}
+.lab-toggle{display:inline-flex;align-items:center;gap:6px;font-size:10px;font-weight:700;color:#4a6154;cursor:pointer;background:#f3faf5;border:1px solid var(--line);padding:6px 10px;border-radius:9px;transition:.16s}
+.lab-toggle:hover{border-color:#bcd8c6}
+.lab-toggle input{accent-color:var(--leaf);width:14px;height:14px;cursor:pointer}
+.lab-note{margin-top:11px;font-size:10px;line-height:1.5;color:#6b8176;background:#f6fbf8;border:1px solid #e2efe7;border-left:3px solid var(--leaf);border-radius:10px;padding:9px 12px}
+.lab-note b{color:var(--forest)}
+
+/* heatmap faktorial */
+.heat-wrap{display:grid;grid-template-columns:auto repeat(4,minmax(0,1fr));gap:6px;align-items:stretch}
+.heat-corner{font-size:8.5px;font-weight:800;color:#93a79b;display:flex;align-items:flex-end;justify-content:center;padding-bottom:4px;text-align:center;line-height:1.2}
+.heat-colh,.heat-rowh{font-family:var(--font-mono);font-size:10px;font-weight:700;color:#3d6a55;display:flex;align-items:center;justify-content:center;text-align:center}
+.heat-colh{padding:2px 0 5px}
+.heat-rowh{padding-right:8px;justify-content:flex-end}
+.heat-cell{position:relative;border-radius:12px;min-height:62px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;cursor:pointer;border:1px solid rgba(255,255,255,.5);transition:transform .16s,box-shadow .16s,outline-color .16s;outline:2px solid transparent;outline-offset:1px;box-shadow:0 8px 18px -14px rgba(10,32,24,.7)}
+.heat-cell:hover{transform:translateY(-2px) scale(1.02);box-shadow:0 16px 28px -16px rgba(10,32,24,.75);z-index:2}
+.heat-cell.on{outline-color:var(--forest);box-shadow:0 0 0 3px rgba(15,61,46,.18),0 16px 28px -16px rgba(10,32,24,.8)}
+.heat-cell .hv{font-family:var(--font-mono);font-size:15px;font-weight:700;letter-spacing:-.03em;line-height:1}
+.heat-cell .hd{font-size:8px;font-weight:700;opacity:.82;line-height:1}
+.heat-cell .hx{position:absolute;top:5px;right:7px;font-size:8px;font-weight:800;opacity:.7}
+.heat-legend{display:flex;align-items:center;gap:10px;margin-top:12px;font-size:9px;font-weight:700;color:#7b8f84}
+.heat-legend .bar{flex:1;height:9px;border-radius:99px;max-width:320px;background:linear-gradient(90deg,#0369a1,#0ea5e9,#2f9e6b,#c5f5d6,#f5a623,#dc2626)}
+.heat-legend .lo,.heat-legend .hi{font-family:var(--font-mono);color:#4a6154}
+
+/* kalibrasi split & validasi */
+.kalib-split{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+.kalib-card{position:relative;overflow:hidden;border-radius:20px;padding:18px 20px;border:1px solid var(--line);box-shadow:var(--shadow-sm)}
+.kalib-card.kal{background:radial-gradient(420px 200px at 100% -30%,rgba(14,165,233,.16),transparent 60%),linear-gradient(160deg,#f2fbff,#eaf6fe);border-color:#cfe6f5}
+.kalib-card.val{background:radial-gradient(420px 200px at 0% -30%,rgba(47,158,107,.18),transparent 60%),linear-gradient(160deg,#f1fdf6,#e7f8ee);border-color:#cdebd9}
+.kalib-tag{display:inline-block;font-size:8.5px;font-weight:800;letter-spacing:.1em;text-transform:uppercase;padding:4px 9px;border-radius:999px;margin-bottom:9px}
+.kalib-card.kal .kalib-tag{color:#0369a1;background:#dcf0fc;border:1px solid #bfe2f7}
+.kalib-card.val .kalib-tag{color:#1d6b50;background:#dcf5e6;border:1px solid #c2e9d1}
+.kalib-card h4{font-family:var(--font-display);font-size:21px;font-weight:800;color:var(--forest);letter-spacing:-.02em;margin:0 0 6px}
+.kalib-card p{font-size:11px;line-height:1.55;color:#5a7165;margin:0}
+.kalib-years{display:flex;flex-wrap:wrap;gap:5px;margin-top:12px}
+.yr{font-family:var(--font-mono);font-size:10px;font-weight:700;padding:3px 8px;border-radius:8px;background:#fff;border:1px solid var(--line);color:#3d6a55}
+.kalib-card.val .yr{background:#dcf5e6;border-color:#bfe6cd;color:#14532d;font-size:12px;padding:5px 12px}
+.val-hero{position:relative;overflow:hidden;border-radius:20px;padding:18px 22px;border:1px solid #cdebd9;background:radial-gradient(560px 240px at 92% -40%,rgba(123,216,174,.34),transparent 62%),linear-gradient(120deg,#0a2c20,#12543d 58%,#0b4d62 120%);color:#eafff4;box-shadow:0 30px 70px -46px rgba(7,39,27,.95)}
+.val-hero .vh-top{display:flex;align-items:center;gap:9px;flex-wrap:wrap;margin-bottom:12px}
+.val-hero .vh-badge{font-size:9px;font-weight:800;letter-spacing:.1em;text-transform:uppercase;background:rgba(197,245,214,.16);border:1px solid rgba(197,245,214,.24);color:#d8ffe9;padding:4px 10px;border-radius:999px}
+.val-hero h3{font-family:var(--font-display);font-size:19px;font-weight:800;color:#fff;margin:0;letter-spacing:-.015em}
+.val-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:14px}
+.val-cell .vc-l{font-size:9px;font-weight:800;letter-spacing:.08em;text-transform:uppercase;color:#9fd8bb}
+.val-cell .vc-v{font-family:var(--font-mono);font-size:clamp(22px,2.4vw,32px);font-weight:700;color:#fff;letter-spacing:-.04em;line-height:1.05;margin-top:3px}
+.val-cell .vc-s{font-size:9.5px;color:#a9e2c3;margin-top:3px;line-height:1.35}
+.val-cell.good .vc-v{color:#c5f5d6}
+.method-grid{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+.method-item{border:1px solid var(--line);border-radius:14px;padding:13px 15px;background:#fbfdfc}
+.method-item h5{font-size:11px;font-weight:800;color:var(--forest);margin:0 0 5px;letter-spacing:.01em}
+.method-item p{font-size:10.5px;line-height:1.55;color:#5a7165;margin:0}
+.method-item code{background:#edf6f1;color:#2b6a4e;border-radius:5px;padding:1px 5px;font-size:10px}
+.eq{font-family:var(--font-mono);font-size:12px;color:var(--forest);background:#f0f8f3;border:1px dashed #c3dccc;border-radius:10px;padding:10px 12px;margin-top:8px;text-align:center;letter-spacing:-.01em}
+
+/* dashboard kalibrasi strip */
+.dash-kalib{display:grid;grid-template-columns:auto 1fr auto;gap:16px;align-items:center;border:1px solid #cfe3d7;border-radius:18px;padding:14px 18px;background:radial-gradient(520px 180px at 100% -50%,rgba(14,165,233,.12),transparent 60%),linear-gradient(120deg,#f6fcf9,#eef7f1);box-shadow:var(--shadow-sm)}
+.dash-kalib .dk-ic{width:44px;height:44px;border-radius:13px;display:grid;place-items:center;background:linear-gradient(135deg,var(--forest),#1d6d50);color:#c8f6d9;flex:none;box-shadow:0 12px 24px -16px rgba(15,61,46,.9)}
+.dash-kalib .dk-ic svg{width:22px;height:22px}
+.dash-kalib .dk-body{min-width:0}
+.dash-kalib .dk-title{font-family:var(--font-display);font-size:15px;font-weight:800;color:var(--forest);letter-spacing:-.01em}
+.dash-kalib .dk-split{display:flex;flex-wrap:wrap;gap:7px;margin-top:7px}
+.dk-pill{display:inline-flex;align-items:center;gap:6px;font-size:10px;font-weight:700;padding:4px 10px;border-radius:999px;border:1px solid}
+.dk-pill.kal{color:#0369a1;background:#e7f4fd;border-color:#cbe6f7}
+.dk-pill.val{color:#1d6b50;background:#e6f7ee;border-color:#c7e9d4}
+.dk-pill b{font-family:var(--font-mono);font-weight:700}
+.dash-kalib .dk-metrics{display:flex;gap:16px;margin-top:9px;flex-wrap:wrap}
+.dk-metric{line-height:1.1}
+.dk-metric .m-l{font-size:8.5px;font-weight:800;letter-spacing:.07em;text-transform:uppercase;color:#8aa094}
+.dk-metric .m-v{font-family:var(--font-mono);font-size:15px;font-weight:700;color:#14332a;letter-spacing:-.03em;margin-top:2px}
+.dk-metric .m-v small{font-size:9px;color:#7b8f84;font-weight:600}
+.dash-kalib .dk-go{flex:none}
+
+@media(max-width:1100px){
+  .lab-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .lab-monsun{grid-template-columns:repeat(3,minmax(0,1fr))}
+  .val-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
+}
+@media(max-width:767px){
+  .lab-monsun{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .lab-grid{grid-template-columns:1fr}
+  .lab-ctl.wide{grid-column:span 1}
+  .kalib-split{grid-template-columns:1fr}
+  .method-grid{grid-template-columns:1fr}
+  .heat-cell{min-height:54px}
+  .heat-cell .hv{font-size:13px}
+  .dash-kalib{grid-template-columns:1fr;gap:11px}
+  .dash-kalib .dk-ic{display:none}
+  .dash-kalib .dk-go{justify-self:start}
+  .val-grid{grid-template-columns:1fr 1fr;gap:11px}
+}
+</style>
 </head>
 <body>
 <div id="ambient"><div class="blob b1"></div><div class="blob b2"></div><div class="blob b3"></div><div class="grain"></div></div>
@@ -208,8 +840,8 @@ input[type=range]::-webkit-slider-thumb:hover{transform:scale(1.2)}
   <div class="intro-ui">
     <p class="intro-eyebrow">PBL MSP 2026 · Model Simulasi Pertanian · Kab. Magelang</p>
     <h1 class="intro-title">Menanam Buncis di Bawah <em>Langit yang Berubah</em></h1>
-    <p class="intro-sub">Satu benih, lima fase fenologi, delapan skenario iklim. Saksikan siklus tumbuhnya — lalu kendalikan sendiri iklimnya di dashboard simulasi.</p>
-    <div class="intro-stats"><span>Σ 972 °C·hari</span><span>5 fase fenologi</span><span>FAO-56 Penman–Monteith</span><span>8 skenario iklim</span></div>
+    <p class="intro-sub">Satu benih, lima fase fenologi, lima horizon proyeksi monsunal. Saksikan siklus tumbuhnya — lalu kendalikan sendiri iklimnya di dashboard simulasi.</p>
+    <div class="intro-stats"><span>Σ 972 °C·hari</span><span>5 fase fenologi</span><span>FAO-56 Penman–Monteith</span><span>5 proyeksi monsunal</span></div>
     <span id="phaseChip">Fase 1 · Perkecambahan</span>
     <button id="btnEnter" class="btn-shine">Masuk ke Dashboard Simulasi →</button>
   </div>
@@ -220,380 +852,682 @@ input[type=range]::-webkit-slider-thumb:hover{transform:scale(1.2)}
 <!-- ============ HEADER ============ -->
 <div id="scrollProg"></div>
 <header id="topbar">
- <div class="flex items-center gap-3 px-4 py-2.5">
-  <button id="btnSidebar" class="p-2 rounded-lg text-white shadow lg:hidden" style="background:linear-gradient(120deg,var(--forest),var(--leaf))" title="Panel kontrol">☰</button>
-  <img src="logo_kelompok1.png" class="brandmark hidden sm:block" width="36" height="36" alt="Logo Kelompok 1" title="Kelompok 1 · Paralel 1 MSP">
-  <div class="flex-1 min-w-0">
-   <div class="flex items-center gap-2 min-w-0">
-    <h1 class="text-base md:text-lg font-extrabold leading-tight truncate" style="color:var(--forest)">Buncis <span class="species italic font-medium text-slate-500">(Phaseolus vulgaris L.)</span> <span class="suffix">· Simulator Iklim</span></h1>
-    <span class="badge-show hidden md:inline-block">Showcase</span>
-   </div>
-   <p class="text-[11px] text-slate-500 truncate">Port presisi <code>Skenario_Iklim.R</code> · Magelang 450 mdpl · forecast langsung Open-Meteo</p>
+ <div class="topbar-inner">
+  <button id="btnSidebar" class="icon-btn lg:hidden" title="Buka panel kontrol" aria-label="Buka panel kontrol">
+   <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 7h16M4 12h16M4 17h16"/></svg>
+  </button>
+  <a class="brand" href="#dashboard" aria-label="Buncis dan Langit yang Berubah — beranda">
+   <img src="logo_kelompok1.png" class="brandmark" width="40" height="40" alt="Logo Kelompok 1" title="Kelompok 1 · Paralel 1 MSP">
+   <span class="brand-text">
+    <h1 class="brand-title">Buncis <span class="species">(Phaseolus vulgaris L.)</span><span class="suffix">Simulator Iklim</span></h1>
+    <span class="brand-sub">Port presisi <code>Skenario_Iklim.R</code> · Magelang 450 mdpl · forecast Open-Meteo</span>
+   </span>
+  </a>
+  <span class="badge-show">Showcase · PBL MSP 2026</span>
+  <div class="top-actions">
+   <span id="statusPesan" class="status-pill" role="status" aria-live="polite"></span>
+   <button id="btnTour" class="btn btn-amber btn-sm btn-shine" title="Tur pemandu untuk pengunjung booth">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m12 3 1.9 4.6L18.5 9.5l-4.6 1.9L12 16l-1.9-4.6L5.5 9.5l4.6-1.9L12 3Z"/><path d="M19 15l.8 1.9L21.8 17.7l-1.9.8L19 20.4l-.8-1.9-1.9-.8 1.9-.8L19 15Z"/></svg>
+    <span>Tur Booth</span>
+   </button>
+   <button id="btnFull" class="btn btn-ghost btn-sm hide-sm" title="Mode layar penuh untuk showcase">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M8 3H3v5M16 3h5v5M8 21H3v-5M16 21h5v-5"/></svg>
+    <span>Layar Penuh</span>
+   </button>
+   <button id="btnReplay" class="btn btn-ghost btn-sm hide-sm" title="Putar ulang intro">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M8 5v14l11-7-11-7Z"/></svg>
+    <span>Intro</span>
+   </button>
   </div>
-  <button id="btnTour" class="text-xs px-3 py-1.5 rounded-lg font-bold text-white shadow hover:brightness-110 btn-shine whitespace-nowrap" style="background:linear-gradient(120deg,var(--amber),var(--sun))" title="Tur pemandu untuk pengunjung booth">✨ Tur Booth</button>
-  <button id="btnFull" class="hidden md:block text-xs px-3 py-1.5 rounded-lg border border-slate-300 text-slate-600 hover:bg-slate-100 font-semibold" title="Mode layar penuh untuk showcase">⛶ Penuh</button>
-  <button id="btnReplay" class="hidden md:block text-xs px-3 py-1.5 rounded-lg border border-emerald-700 text-emerald-800 hover:bg-emerald-50 font-semibold" title="Putar ulang intro">▶ Intro</button>
-  <div id="statusPesan" class="text-xs font-semibold text-right max-w-[240px] truncate"></div>
  </div>
- <nav class="flex gap-1.5 px-4 pb-2 overflow-x-auto">
-  <button class="tabbtn active px-3 py-1.5 rounded-lg bg-slate-100 whitespace-nowrap text-xs font-semibold" data-tab="tabDash">📊 Dashboard &amp; Grafik</button>
-  <button class="tabbtn px-3 py-1.5 rounded-lg bg-slate-100 whitespace-nowrap text-xs font-semibold" data-tab="tabTumbuh">🌱 Animasi Tanam</button>
-  <button class="tabbtn px-3 py-1.5 rounded-lg bg-slate-100 whitespace-nowrap text-xs font-semibold" data-tab="tabSens">🌡 Sensitivitas per HST</button>
-  <button class="tabbtn px-3 py-1.5 rounded-lg bg-slate-100 whitespace-nowrap text-xs font-semibold" data-tab="tabTanam">🛰 Kelayakan Tanam · Open-Meteo</button>
-  <button class="tabbtn px-3 py-1.5 rounded-lg bg-slate-100 whitespace-nowrap text-xs font-semibold" data-tab="tabRescue">🛟 Penyelamatan Panen</button>
-  <button class="tabbtn px-3 py-1.5 rounded-lg bg-slate-100 whitespace-nowrap text-xs font-semibold" data-tab="tabTabel">🗂 Tabel &amp; Ekspor</button>
-  <button class="tabbtn px-3 py-1.5 rounded-lg bg-slate-100 whitespace-nowrap text-xs font-semibold" data-tab="tabRumus">📐 Rumus &amp; Asumsi</button>
+ <nav class="tabnav" aria-label="Modul simulasi">
+  <button class="tabbtn active" data-tab="tabDash"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg><span>Dashboard &amp; Grafik</span></button>
+  <button class="tabbtn" data-tab="tabTumbuh"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22V10"/><path d="M12 10C7 10 4 7 4 3c4 0 8 2 8 7Z"/><path d="M12 14c5 0 8-3 8-7-4 0-8 2-8 7Z"/></svg><span>Animasi Tanam</span></button>
+  <button class="tabbtn" data-tab="tabSens"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M14 14.8V5a2 2 0 0 0-4 0v9.8a4 4 0 1 0 4 0Z"/><path d="M12 9v6"/></svg><span>Sensitivitas per HST</span></button>
+  <button class="tabbtn" data-tab="tabLab"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M9 3h6M10 3v6.5L4.8 18a2 2 0 0 0 1.7 3h11a2 2 0 0 0 1.7-3L14 9.5V3"/><path d="M7.5 14h9"/></svg><span>Lab Skenario</span></button>
+  <button class="tabbtn" data-tab="tabKalib"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 3v18h18"/><path d="m7 14 3.5-4 3 2.5L20 6"/><circle cx="20" cy="6" r="1.4"/></svg><span>Kalibrasi &amp; Validasi</span></button>
+  <button class="tabbtn" data-tab="tabTanam"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3a9 9 0 1 0 9 9"/><path d="M12 7a5 5 0 1 0 5 5"/><circle cx="12" cy="12" r="1"/><path d="M18.5 4.5 21 2m-1.5 4.5L21 7m-2.5-2.5L17 2"/></svg><span>Kelayakan Tanam</span></button>
+  <button class="tabbtn" data-tab="tabRescue"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="3.5"/><path d="m5.6 5.6 3.9 3.9m5 5 3.9 3.9m0-12.8-3.9 3.9m-5 5-3.9 3.9"/></svg><span>Penyelamatan Panen</span></button>
+  <button class="tabbtn" data-tab="tabTabel"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 9h18M9 9v11M15 9v11"/></svg><span>Tabel &amp; Ekspor</span></button>
+  <button class="tabbtn" data-tab="tabRumus"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 4h7l4 8-4 8H4l4-8-4-8Z"/><path d="M16 8h4m-4 8h4"/></svg><span>Rumus &amp; Asumsi</span></button>
  </nav>
 </header>
 
 <div id="backdrop"></div>
 <div class="flex">
 <!-- ============ SIDEBAR ============ -->
-<aside id="sidebar" class="w-80 shrink-0 bg-white/95 backdrop-blur border-r border-slate-200 min-h-[calc(100vh-92px)] p-4 space-y-4">
- <div>
-  <h2 class="font-extrabold uppercase text-[11px] tracking-widest mb-2" style="color:var(--forest)">1 · Sumber Data Cuaca</h2>
-  <label class="flex items-center gap-2 mb-1"><input type="radio" name="src" value="builtin" checked class="accent-emerald-700"> Dataset bawaan Magelang (ERA5-Land)</label>
-  <label class="flex items-center gap-2 mb-2"><input type="radio" name="src" value="upload" class="accent-emerald-700"> Unggah <code>.csv</code> / <code>.xlsx</code></label>
-  <input type="file" id="fileCuaca" accept=".csv,.xlsx,.xls" disabled class="w-full text-xs border rounded-lg p-2 bg-slate-50">
-  <p id="infoData" class="text-[11px] text-slate-500 mt-1"></p>
+<aside id="sidebar" aria-label="Panel kontrol simulasi">
+ <div class="side-head">
+  <div>
+   <p class="side-eyebrow">Control deck</p>
+   <h2>Panel Simulasi</h2>
+  </div>
+  <button id="btnSidebarClose" class="icon-btn side-close lg:hidden" title="Tutup panel" aria-label="Tutup panel">
+   <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="m6 6 12 12M18 6 6 18"/></svg>
+  </button>
  </div>
- <div>
-  <h2 class="font-extrabold uppercase text-[11px] tracking-widest mb-2" style="color:var(--forest)">2 · Waktu &amp; Skenario</h2>
-  <label class="block mb-1 text-xs font-medium">Tanggal tanam</label>
-  <input type="date" id="tglTanam" value="2024-03-01" class="w-full border rounded-lg p-2 mb-2 focus:ring-2 focus:ring-emerald-600 outline-none">
-  <label class="block mb-1 text-xs font-medium">Skenario cepat</label>
-  <div id="chipsSken" class="grid grid-cols-4 gap-1.5 mb-2"></div>
-  <details class="border rounded-lg p-2 mb-2 bg-slate-50" open>
-   <summary class="text-xs font-bold">⚙ Skenario kustom (one-at-a-time)</summary>
-   <div class="mt-2 space-y-3">
-    <div><label class="text-xs">ΔT suhu: <b id="lblDT" class="num" style="color:var(--danger)">0.0</b> °C</label>
-     <input type="range" id="rngDT" min="0" max="4" step="0.1" value="0" class="w-full"></div>
-    <div><label class="text-xs">Faktor curah hujan: <b id="lblFCH" class="num" style="color:var(--skydeep)">1.00</b>×</label>
-     <input type="range" id="rngFCH" min="0.5" max="1.5" step="0.05" value="1" class="w-full"></div>
+ <div class="side-scroll">
+  <section class="side-card">
+   <div class="side-title">
+    <span class="step">01</span>
+    <div><h3>Sumber Data Cuaca</h3><p>Dataset bawaan atau unggahan Anda</p></div>
    </div>
-  </details>
-  <button id="btnRun" class="btn-shine w-full py-2.5 rounded-xl text-white font-extrabold shadow-lg transition hover:brightness-110 active:scale-[.98]" style="background:linear-gradient(120deg,var(--forest),var(--leaf))">▶ Jalankan Simulasi</button>
- </div>
- <div>
-  <h2 class="font-extrabold uppercase text-[11px] tracking-widest mb-2" style="color:var(--forest)">3 · Parameter Model</h2>
-  <button id="btnReset" class="w-full mb-2 py-1.5 rounded-lg border-2 font-bold text-xs hover:bg-emerald-50 transition" style="border-color:var(--canopy);color:var(--canopy)">↺ Reset ke Parameter Terkalibrasi Magelang</button>
-  <div id="panelParam" class="space-y-2"></div>
+   <div class="src-options">
+    <label class="src-opt" title="Dataset ERA5-Land Kabupaten Magelang">
+     <input type="radio" name="src" value="builtin" checked>
+     <span class="src-ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 16a4 4 0 0 1 .5-8 6 6 0 0 1 11.6 1.5A3.5 3.5 0 0 1 19 16H4Z"/><path d="M8 19h8"/></svg></span>
+     <span><b>Magelang · ERA5-Land</b><small>107 hari cuaca terkalibrasi</small></span>
+     <i class="radio-dot"></i>
+    </label>
+    <label class="src-opt" title="Unggah data cuaca sendiri">
+     <input type="radio" name="src" value="upload">
+     <span class="src-ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 16V4m0 0L7 9m5-5 5 5"/><path d="M4 16v3a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-3"/></svg></span>
+     <span><b>Unggah data sendiri</b><small>Format .csv / .xlsx</small></span>
+     <i class="radio-dot"></i>
+    </label>
+   </div>
+   <label class="upload-box" title="Pilih file cuaca">
+    <input type="file" id="fileCuaca" accept=".csv,.xlsx,.xls" disabled>
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8Z"/><path d="M14 2v6h6"/></svg>
+    <span><b>Pilih file cuaca</b><small>Klik untuk menjelajah</small></span>
+   </label>
+   <p id="infoData" class="side-note"></p>
+  </section>
+
+  <section class="side-card">
+   <div class="side-title">
+    <span class="step">02</span>
+    <div><h3>Waktu &amp; Skenario</h3><p>Tentukan musim dan tekanan iklim</p></div>
+   </div>
+   <label class="field-label" for="tglTanam">Tanggal tanam</label>
+   <div class="input-wrap">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M8 3v4m8-4v4M3 10h18"/></svg>
+    <input type="date" id="tglTanam" value="2024-03-01">
+   </div>
+   <label class="field-label">Skenario cepat</label>
+   <div id="chipsSken" class="scen-grid"></div>
+   <div id="scenInfo" class="scen-info" aria-live="polite"></div>
+   <button id="btnRun" class="btn btn-primary btn-lg btn-block btn-shine">
+    <svg viewBox="0 0 24 24" fill="currentColor"><path d="M8 5v14l11-7-11-7Z"/></svg>
+    Jalankan Simulasi
+   </button>
+  </section>
+
+  <section class="side-card">
+   <div class="side-title">
+    <span class="step">03</span>
+    <div><h3>Parameter Model</h3><p>Kalibrasi lanjutan &amp; validasi</p></div>
+   </div>
+   <button id="btnReset" class="btn btn-soft btn-block btn-sm">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/></svg>
+    Reset ke kalibrasi Magelang
+   </button>
+   <div id="panelParam" class="param-list"></div>
+  </section>
  </div>
 </aside>
 
 <!-- ============ MAIN ============ -->
-<main class="flex-1 p-4 space-y-4 min-w-0">
+<main class="main">
 
  <!-- ============ BANNER SELAMAT DATANG (SHOWCASE) ============ -->
  <div id="welcome">
-  <div class="flex items-start gap-3">
-   <div class="flex-1 min-w-0">
-    <p class="text-[10.5px] font-extrabold tracking-[.18em] uppercase text-emerald-200 mb-1">Selamat datang di booth kami</p>
-    <h2>Coba sendiri: ubah iklimnya, lihat panennya berubah.</h2>
-    <p class="text-[12.5px] text-emerald-50/90 mt-1.5 max-w-2xl">Simulator ini menghitung pertumbuhan buncis hari demi hari dari cuaca asli Magelang. Geser skenario iklim di panel kiri, atau ikuti tur singkat 60 detik untuk melihat fitur andalannya.</p>
-    <div class="flex flex-wrap gap-2 mt-3">
-     <button id="btnWelcomeTour" class="wbtn solid btn-shine">✨ Ikuti Tur Booth</button>
-     <button id="btnWelcomeEkstrem" class="wbtn">🔥 Coba Skenario Ekstrem (+3 °C)</button>
-     <button id="btnWelcomeRescue" class="wbtn">🛟 Lihat Penyelamatan Panen</button>
-    </div>
+  <button id="btnWelcomeClose" class="hero-close" title="Tutup sambutan" aria-label="Tutup sambutan">
+   <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="m6 6 12 12M18 6 6 18"/></svg>
+  </button>
+  <div class="hero-content">
+   <p class="hero-eyebrow"><span class="live-dot"></span> Selamat datang di booth kami</p>
+   <h2>Ubah iklimnya.<br><em>Lihat panennya berubah.</em></h2>
+   <p class="hero-lead">Simulator proses-based ini menghitung pertumbuhan buncis hari demi hari dari cuaca asli Magelang. Pilih skenario, geser parameter, lalu saksikan produksi, kebutuhan air, dan risiko panen bergerak secara langsung.</p>
+   <div class="hero-actions">
+    <button id="btnWelcomeTour" class="wbtn solid btn-shine">
+     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m12 3 1.9 4.6L18.5 9.5l-4.6 1.9L12 16l-1.9-4.6L5.5 9.5l4.6-1.9L12 3Z"/></svg>
+     Ikuti Tur Booth
+    </button>
+    <button id="btnWelcomeEkstrem" class="wbtn">
+     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3c2 4 6 6 6 11a6 6 0 0 1-12 0c0-2 1-3.5 2-5 .3 2 1.4 3 2.6 3.4C10 9.5 10.5 6 12 3Z"/></svg>
+     Skenario ekstrem 2080s
+    </button>
+    <button id="btnWelcomeRescue" class="wbtn">
+     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3a9 9 0 1 0 9 9"/><path d="M12 7a5 5 0 1 0 5 5"/><circle cx="12" cy="12" r="1.4"/></svg>
+     Penyelamatan Panen
+    </button>
    </div>
-   <button id="btnWelcomeClose" class="wbtn !px-2.5 !py-1 text-sm leading-none" title="Tutup sambutan" aria-label="Tutup sambutan">✕</button>
+  </div>
+  <div class="hero-panel" aria-label="Ringkasan skenario aktif">
+   <div class="hero-panel-head">
+    <span><span class="live-dot"></span> Ringkasan langsung</span>
+    <em id="heroSken">M0 · Historis</em>
+   </div>
+   <div class="hero-facts">
+    <div class="hero-fact"><span>Perkiraan panen</span><b id="heroPanen">53 HST</b></div>
+    <div class="hero-fact"><span>Produktivitas</span><b id="heroHasil">7.87 t/ha</b></div>
+    <div class="hero-fact wide"><span>Selisih vs rata-rata BPS 7 t/ha</span><b id="heroGap">+12.4%</b></div>
+   </div>
+   <div class="hero-meter"><i id="heroMeter" style="width:75%"></i></div>
+   <p class="hero-panel-note">Angka mengikuti skenario aktif dan akan berubah saat Anda bereksperimen.</p>
   </div>
  </div>
 
  <section id="tabDash" class="space-y-4">
-  <div class="grid grid-cols-2 md:grid-cols-3 xl:grid-cols-6 gap-3" id="kpiCards"></div>
-  <div class="panel p-4 reveal">
-   <h3 class="font-extrabold" style="color:var(--forest)">Grafik 1 — Dinamika Harian <span id="g1Judul" class="font-medium text-slate-500 text-xs"></span></h3>
-   <div class="grid md:grid-cols-2 gap-4 mt-2">
-    <div><p class="text-xs text-center font-semibold text-slate-600">Biomassa 4 Organ (g BK/m²)</p><div class="h-64"><canvas id="c1a"></canvas></div></div>
-    <div><p class="text-xs text-center font-semibold text-slate-600">Indeks Luas Daun (LAI)</p><div class="h-64"><canvas id="c1b"></canvas></div></div>
-    <div><p class="text-xs text-center font-semibold text-slate-600">Kadar Air Tanah (m³/m³) · garis KL &amp; TLP</p><div class="h-64"><canvas id="c1c"></canvas></div></div>
-    <div><p class="text-xs text-center font-semibold text-slate-600">Evapotranspirasi (mm/hari)</p><div class="h-64"><canvas id="c1d"></canvas></div></div>
+  <div class="section-bar">
+   <div>
+    <p class="section-kicker">Ringkasan musim</p>
+    <h2 class="section-title">Kinerja skenario aktif</h2>
+   </div>
+   <span id="scenBadge" class="section-badge">M0 · Historis</span>
+  </div>
+  <div id="kpiCards" class="kpi-grid" aria-live="polite"></div>
+  <div id="dashKalibStrip" class="reveal"></div>
+  <div class="panel reveal">
+   <div class="panel-head">
+    <div>
+     <h3>Dinamika harian</h3>
+     <p>Empat organ, luas daun, neraca air, dan evapotranspirasi sepanjang musim.</p>
+    </div>
+    <span id="g1Judul" class="meta-chip">M0 · Historis</span>
+   </div>
+   <div class="chart-grid">
+    <div><p class="chart-title">Biomassa 4 organ <span>g BK/m²</span></p><div class="chart-box"><canvas id="c1a"></canvas></div></div>
+    <div><p class="chart-title">Indeks luas daun (LAI) <span>m²/m²</span></p><div class="chart-box"><canvas id="c1b"></canvas></div></div>
+    <div><p class="chart-title">Kadar air tanah <span>m³/m³ · garis KL &amp; TLP</span></p><div class="chart-box"><canvas id="c1c"></canvas></div></div>
+    <div><p class="chart-title">Evapotranspirasi <span>mm/hari</span></p><div class="chart-box"><canvas id="c1d"></canvas></div></div>
    </div>
   </div>
-  <div class="panel p-4 reveal">
-   <h3 class="font-extrabold" style="color:var(--forest)">Grafik 2 — Produktivitas Kumulatif per HST</h3>
-   <div class="grid gap-4 mt-2">
-    <div><p class="text-xs text-center font-semibold text-slate-600">Polong Segar (ton/ha, kiri) vs Polong Kering (ton BK/ha, kanan)</p><div class="h-72"><canvas id="c2a"></canvas></div></div>
-    <div><p class="text-xs text-center font-semibold text-slate-600">Lintasan Biomassa Tiap Organ &amp; Total (ton BK/ha)</p><div class="h-72"><canvas id="c2b"></canvas></div></div>
+  <div class="panel reveal">
+   <div class="panel-head">
+    <div>
+     <h3>Produktivitas kumulatif</h3>
+     <p>Lintasan panen polong segar, polong kering, dan biomassa total per HST.</p>
+    </div>
+    <span class="meta-chip meta-soft">ton / ha</span>
+   </div>
+   <div class="chart-grid">
+    <div><p class="chart-title">Polong segar vs polong kering</p><div class="chart-box tall"><canvas id="c2a"></canvas></div></div>
+    <div><p class="chart-title">Lintasan biomassa tiap organ &amp; total</p><div class="chart-box tall"><canvas id="c2b"></canvas></div></div>
    </div>
   </div>
  </section>
 
  <!-- ============ TAB ANIMASI TANAM ============ -->
  <section id="tabTumbuh" class="hidden space-y-4">
-  <div class="panel p-4 reveal">
-   <div class="flex flex-wrap items-center gap-3">
-    <h3 class="font-extrabold flex-1 min-w-[220px]" style="color:var(--forest)">🌱 Animasi Tanam — Timelapse Benih → Buncis</h3>
-    <span id="tumbuhSken" class="text-xs font-bold px-2.5 py-1 rounded-lg" style="background:var(--ice);color:var(--skydeep)"></span>
+  <div class="panel reveal">
+   <div class="panel-head">
+    <div>
+     <h3>Timelapse benih → buncis</h3>
+     <p>Lingkungan hujan, panas, dan kelembapan tanah mengikuti skenario aktif serta tanggal tanam.</p>
+    </div>
+    <span id="tumbuhSken" class="meta-chip meta-sky">M0 · Historis</span>
    </div>
-   <p class="text-[11.5px] text-slate-500 mt-0.5">Lingkungan (hujan, panas, kelembapan tanah) mengikuti <b>skenario aktif</b> di panel kiri &amp; tanggal tanam. Geser timeline, klik fase, atau ubah kecepatan untuk menjelajah pertumbuhan.</p>
-   <div class="flex flex-wrap items-center gap-2 mt-3">
-    <button id="gPlay" class="gbtn">⏸ Jeda</button>
-    <button id="gRestart" class="gbtn ghost">↺ Ulang</button>
-    <div class="flex items-center gap-1">
+   <div class="growth-toolbar">
+    <button id="gPlay" class="gbtn">
+     <svg viewBox="0 0 24 24" fill="currentColor"><path d="M7 5h4v14H7zM13 5h4v14h-4z"/></svg> Jeda
+    </button>
+    <button id="gRestart" class="gbtn ghost">
+     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/></svg> Ulang
+    </button>
+    <div class="speed-group" role="group" aria-label="Kecepatan animasi">
      <button class="gspd" data-s="0.5">0.5×</button>
      <button class="gspd" data-s="1">1×</button>
      <button class="gspd on" data-s="2">2×</button>
      <button class="gspd" data-s="4">4×</button>
     </div>
-    <div class="flex-1 min-w-[170px] flex items-center gap-2">
-     <span id="gHst" class="text-xs font-bold num whitespace-nowrap" style="color:var(--forest)">HST 1</span>
-     <input id="gScrub" type="range" min="1" max="53" step="0.05" value="1" class="flex-1">
+    <div class="scrub-wrap">
+     <span id="gHst" class="g-hst">HST 1</span>
+     <input id="gScrub" type="range" min="1" max="53" step="0.05" value="1">
     </div>
    </div>
-   <div id="gFase" class="flex flex-wrap gap-1.5 mt-2"></div>
-   <div id="gBaca" class="flex flex-wrap gap-2 mt-2"></div>
-   <div class="mt-3 rounded-xl overflow-hidden border border-slate-200" style="background:#0B1F17">
+   <div id="gFase" class="phase-row"></div>
+   <div id="gBaca" class="readout-row"></div>
+   <div class="growth-stage">
     <canvas id="growthCanvas" class="block w-full"></canvas>
    </div>
-   <div id="gLegend" class="flex flex-wrap gap-x-4 gap-y-1 mt-2 text-[11px] text-slate-600"></div>
+   <div id="gLegend" class="legend-row"></div>
   </div>
  </section>
 
  <section id="tabSens" class="hidden space-y-4">
-  <div class="panel p-4 reveal">
-   <h3 class="font-extrabold" style="color:var(--forest)">Grafik 3 — Kurva Sensitivitas Iklim per HST (Polong Segar)</h3>
-   <div class="grid md:grid-cols-2 gap-4 mt-2">
-    <div><p class="text-xs text-center font-semibold text-slate-600">Kelompok Suhu (+1/+2/+3 °C)</p><div class="h-72"><canvas id="c3a"></canvas></div></div>
-    <div><p class="text-xs text-center font-semibold text-slate-600">Kelompok Curah Hujan (±10/±20%)</p><div class="h-72"><canvas id="c3b"></canvas></div></div>
+  <div class="panel reveal">
+   <div class="panel-head">
+    <div>
+     <h3>Respons harian per horizon proyeksi</h3>
+     <p>Kurva respons harian produksi polong segar dan LAI kanopi terhadap lima horizon change-factor monsunal (M0–M4).</p>
+    </div>
+    <span class="meta-chip meta-soft">5 skenario monsunal</span>
+   </div>
+   <div class="chart-grid">
+    <div><p class="chart-title">Lintasan polong segar <span>M0–M4 · ton/ha</span></p><div class="chart-box tall"><canvas id="c3a"></canvas></div></div>
+    <div><p class="chart-title">Lintasan LAI kanopi <span>M0–M4 · m²/m²</span></p><div class="chart-box tall"><canvas id="c3b"></canvas></div></div>
    </div>
   </div>
-  <div class="panel p-4 reveal">
-   <h3 class="font-extrabold" style="color:var(--forest)">Grafik 4 — Perbandingan Akhir 8 Skenario <span class="text-xs font-medium text-slate-500">(garis putus = acuan BPS 7,00 ton/ha)</span></h3>
-   <div class="h-80 mt-2"><canvas id="c4"></canvas></div>
+  <div class="panel reveal">
+   <div class="panel-head">
+    <div>
+     <h3>Perbandingan akhir 5 proyeksi</h3>
+     <p>Produksi polong segar tiap horizon proyeksi; garis putus-putus adalah acuan BPS 7,00 ton/ha.</p>
+    </div>
+    <span class="meta-chip meta-soft">ton / ha</span>
+   </div>
+   <div class="chart-box xl"><canvas id="c4"></canvas></div>
+  </div>
+ </section>
+
+ <!-- ============ TAB LAB SKENARIO ============ -->
+ <section id="tabLab" class="hidden space-y-4">
+  <div class="section-bar">
+   <div>
+    <p class="section-kicker">Proyeksi iklim · G × E × M</p>
+    <h2 class="section-title">Laboratorium skenario</h2>
+   </div>
+   <span id="labBadge" class="section-badge">M0 · Base</span>
+  </div>
+
+  <div class="panel reveal lab-controls">
+   <div class="panel-head">
+    <div><h3>Panel kendali skenario</h3><p>Semua tuas berlaku seketika. Geser iklim, musim tanam, dan pengelolaan air — angka, heatmap, dan grafik di bawah ikut hidup.</p></div>
+    <div class="lab-actions">
+     <button id="labReset" class="btn btn-ghost btn-sm" title="Kembalikan ke M0 historis"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/></svg>Reset</button>
+     <button id="labAcak" class="btn btn-soft btn-sm" title="Skenario acak"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M16 3h5v5M4 20 21 3M21 16v5h-5M15 15l6 6M4 4l5 5"/></svg>Acak</button>
+     <button id="labEkspor" class="btn btn-primary btn-sm btn-shine" title="Unduh semua lapis"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12m0 0 4-4m-4 4-4-4M4 17v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-2"/></svg>Ekspor CSV</button>
+    </div>
+   </div>
+   <div class="lab-monsun" id="labMonsun"></div>
+   <div class="lab-grid" id="labGrid"></div>
+  </div>
+
+  <div id="labKpi" class="kpi-grid" aria-live="polite"></div>
+
+  <div class="panel reveal">
+   <div class="panel-head">
+    <div><h3>Tangga proyeksi monsunal</h3><p>Lima horizon M0–M4 dengan pemanasan asimetris (Tmin naik lebih cepat), anomali hujan DJF/JJA, dan CO₂ meningkat. Garis = umur panen; batang = hasil polong segar.</p></div>
+    <span class="meta-chip meta-soft">ton/ha · HST</span>
+   </div>
+   <div class="chart-grid">
+    <div><p class="chart-title">Hasil &amp; umur panen per horizon</p><div class="chart-box tall"><canvas id="cLabMons"></canvas></div></div>
+    <div><p class="chart-title">Skenario aktif vs baseline M0 <span>LAI · biomassa · WDF</span></p><div class="chart-box tall"><canvas id="cLabDaily"></canvas></div></div>
+   </div>
+  </div>
+
+  <div class="panel reveal">
+   <div class="panel-head">
+    <div><h3>Faktorial CO₂ × suhu (16 sel)</h3><p>Setiap sel = hasil polong segar (ton/ha) pada kombinasi CO₂ dan kenaikan suhu. Titik jenuh fisiologis muncul di atas +2 °C. Klik sel untuk memuatnya ke panel kendali.</p></div>
+    <span class="meta-chip meta-soft">klik sel → muat</span>
+   </div>
+   <div id="labHeat" class="heat-wrap"></div>
+   <div id="labHeatLegend" class="heat-legend"></div>
+  </div>
+
+  <div class="panel reveal">
+   <div class="panel-head">
+    <div><h3>Manajemen G × E × M</h3><p>Tiga tanggal tanam (SSD−15 / SSD / SSD+15) × tiga protokol air pada iklim aktif. Acuan = SSD tadah hujan; sel terbaik ditandai hijau.</p></div>
+    <span class="meta-chip meta-soft">% vs acuan</span>
+   </div>
+   <div class="table-wrap tall"><div id="labTblMan"></div></div>
+   <div id="labManNote" class="lab-note"></div>
+  </div>
+ </section>
+
+ <!-- ============ TAB KALIBRASI & VALIDASI ============ -->
+ <section id="tabKalib" class="hidden space-y-4">
+  <div class="section-bar">
+   <div>
+    <p class="section-kicker">Uji model · data BPS Magelang</p>
+    <h2 class="section-title">Kalibrasi &amp; validasi</h2>
+   </div>
+   <span id="kalibBadge" class="section-badge">Kalibrasi 2014–2023 · Validasi 2024</span>
+  </div>
+
+  <div class="kalib-split reveal">
+   <div class="kalib-card kal">
+    <span class="kalib-tag">In-sample · 10 tahun</span>
+    <h4>Kalibrasi 2014–2023</h4>
+    <p>Sepuluh tahun berurutan dipakai menyesuaikan model hibrida terhadap produktivitas BPS. Rentang panjang menangkap variasi iklim antartahun (El Niño/La Niña) agar koefisien tidak overfit satu musim.</p>
+    <div class="kalib-years" id="kalYearsKal"></div>
+   </div>
+   <div class="kalib-card val">
+    <span class="kalib-tag">Out-of-sample · 1 tahun</span>
+    <h4>Validasi 2024</h4>
+    <p>Tahun 2024 tidak ikut kalibrasi — dipakai menguji daya terka model pada data yang belum pernah dilihat. BPS 2024: 64.004 kuintal / 914 ha = 7,00 ton/ha.</p>
+    <div class="kalib-years" id="kalYearsVal"></div>
+   </div>
+  </div>
+
+  <div class="panel reveal">
+   <div class="panel-head">
+    <div><h3>Akurasi kalibrasi <span class="meta-chip meta-soft">n = 10</span></h3><p>Selisih terkaian model hibrida vs produktivitas BPS teramati. Semakin kecil MSE/RMSE/MAE dan galat, semakin rapat model ke data; indeks d Willmott mendekati 1 = kesepakatan baik.</p></div>
+    <div class="lab-actions">
+     <label class="lab-toggle" title="Hitung ulang memakai parameter di panel kiri"><input type="checkbox" id="kalibParamAktif"><span>pakai parameter panel</span></label>
+     <button id="kalibHitung" class="btn btn-soft btn-sm"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/></svg>Hitung ulang</button>
+     <button id="kalibEkspor" class="btn btn-primary btn-sm btn-shine"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12m0 0 4-4m-4 4-4-4M4 17v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-2"/></svg>Ekspor CSV</button>
+    </div>
+   </div>
+   <div id="kalibKpi" class="kpi-grid" aria-live="polite"></div>
+  </div>
+
+  <div id="kalibVal" class="reveal"></div>
+
+  <div class="panel reveal">
+   <div class="panel-head">
+    <div><h3>Terkaian vs teramati</h3><p>Kiri: plot garis 1:1 (titik pada garis = terka sempurna). Kanan: lintasan tahunan BPS, terkaian hibrida, dan model iklim mentah.</p></div>
+    <span class="meta-chip meta-soft">ton/ha</span>
+   </div>
+   <div class="chart-grid">
+    <div><p class="chart-title">Plot garis 1:1 <span>kalibrasi ● · validasi ▲</span></p><div class="chart-box tall"><canvas id="cKalScatter"></canvas></div></div>
+    <div><p class="chart-title">Lintasan tahunan 2014–2024</p><div class="chart-box tall"><canvas id="cKalTraj"></canvas></div></div>
+   </div>
+  </div>
+
+  <div class="panel reveal">
+   <div class="panel-head">
+    <div><h3>Galat per tahun</h3><p>Persentase galat mutlak |M−O|/O × 100% (Pers. 18 Handoko 2005). Batang hijau &lt; 20% (rendah), kuning 20–30% (sedang), merah &gt; 30% (tinggi).</p></div>
+    <span class="meta-chip meta-soft">|M−O|/O × 100%</span>
+   </div>
+   <div class="chart-box"><canvas id="cKalResid"></canvas></div>
+  </div>
+
+  <div class="panel reveal">
+   <div class="panel-head">
+    <div><h3>Tabel kalibrasi &amp; validasi</h3><p>Data BPS, potensi model iklim mentah, terkaian hibrida, residu, dan galat per tahun. Baris validasi 2024 ditandai.</p></div>
+    <span class="meta-chip meta-soft">sumber: BPS Kab. Magelang</span>
+   </div>
+   <div class="table-wrap"><div id="kalibTbl"></div></div>
+  </div>
+
+  <div class="panel reveal kalib-method">
+   <div class="panel-head"><div><h3>Metode &amp; sumber</h3><p>Mengapa model hibrida, dan dari mana angkanya.</p></div></div>
+   <div class="method-grid" id="kalibMethod"></div>
   </div>
  </section>
 
  <!-- ============ TAB KELAYAKAN TANAM ============ -->
  <section id="tabTanam" class="hidden space-y-4">
-  <div class="panel p-4 reveal">
-   <div class="flex flex-wrap items-end gap-3">
-    <div class="flex-1 min-w-[220px]">
-     <label class="text-xs font-bold block mb-1" style="color:var(--forest)">📍 Lokasi lahan buncis Anda</label>
-     <div class="flex gap-2">
-      <input id="inpCari" placeholder="Cari kota/kecamatan… mis. Magelang" class="flex-1 border rounded-lg p-2 text-xs focus:ring-2 focus:ring-sky-600 outline-none">
-      <button id="btnCari" class="px-3 py-2 rounded-lg text-white text-xs font-bold" style="background:var(--skydeep)">Cari</button>
-      <button id="btnGeo" class="px-3 py-2 rounded-lg border text-xs font-bold" style="border-color:var(--sky);color:var(--skydeep)" title="Gunakan GPS perangkat">📍 GPS</button>
-     </div>
-     <div id="hasilCari" class="mt-1 flex flex-wrap gap-1"></div>
+  <div class="panel reveal">
+   <div class="panel-head">
+    <div>
+     <h3>Kelayakan tanam live</h3>
+     <p>Unduh forecast 7 hari Open-Meteo untuk lokasi mana pun, lalu lihat skor tanam dan proyeksi panen.</p>
     </div>
-    <div><label class="text-[10px] text-slate-500 block">Lintang</label><input id="inpLat" type="number" step="0.001" value="-7.731" class="border rounded-lg p-2 w-24 text-xs num"></div>
-    <div><label class="text-[10px] text-slate-500 block">Bujur</label><input id="inpLon" type="number" step="0.001" value="110.354" class="border rounded-lg p-2 w-24 text-xs num"></div>
-    <div><label class="text-[10px] text-slate-500 block">Luas lahan buncis (ha)</label><input id="inpLuas" type="number" step="0.01" min="0.01" value="1" class="border rounded-lg p-2 w-28 text-xs num focus:ring-2 focus:ring-emerald-600 outline-none"></div>
-    <div><label class="text-[10px] text-slate-500 block">Produktivitas Anda 2024 (ton/ha)</label><input id="inpProd24" type="number" step="0.01" min="0.1" value="7.00" class="border rounded-lg p-2 w-32 text-xs num focus:ring-2 focus:ring-emerald-600 outline-none"></div>
-    <button id="btnFetch" class="px-4 py-2.5 rounded-xl text-white text-xs font-extrabold shadow-lg hover:brightness-110 active:scale-95 transition" style="background:linear-gradient(120deg,var(--skydeep),var(--sky))">⬇ Unduh Forecast 7 Hari</button>
+    <span class="meta-chip meta-sky">Open-Meteo · tanpa API key</span>
    </div>
-   <p id="fcStatus" class="text-[11px] text-slate-500 mt-2">Sumber: Open-Meteo (api.open-meteo.com) · tanpa API key · data diunduh langsung ke browser Anda.</p>
+   <div class="forecast-form">
+    <div class="loc-field">
+     <label class="field-label" for="inpCari">Lokasi lahan buncis Anda</label>
+     <div class="search-row">
+      <div class="input-wrap grow">
+       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+       <input id="inpCari" placeholder="Cari kota/kecamatan… mis. Magelang">
+      </div>
+      <button id="btnCari" class="btn btn-sky btn-sm">Cari</button>
+      <button id="btnGeo" class="btn btn-ghost btn-sm" title="Gunakan GPS perangkat">
+       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 21s7-5.6 7-11a7 7 0 1 0-14 0c0 5.4 7 11 7 11Z"/><circle cx="12" cy="10" r="2.5"/></svg> GPS
+      </button>
+     </div>
+     <div id="hasilCari" class="search-results"></div>
+    </div>
+    <div><label class="field-label" for="inpLat">Lintang</label><input id="inpLat" type="number" step="0.001" value="-7.731" class="field-input num"></div>
+    <div><label class="field-label" for="inpLon">Bujur</label><input id="inpLon" type="number" step="0.001" value="110.354" class="field-input num"></div>
+    <div><label class="field-label" for="inpLuas">Luas lahan (ha)</label><input id="inpLuas" type="number" step="0.01" min="0.01" value="1" class="field-input num"></div>
+    <div><label class="field-label" for="inpProd24">Produktivitas 2024 (t/ha)</label><input id="inpProd24" type="number" step="0.01" min="0.1" value="7.00" class="field-input num"></div>
+    <button id="btnFetch" class="btn btn-sky btn-lg btn-shine forecast-fetch">
+     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4v11m0 0 4-4m-4 4-4-4"/><path d="M4 17v2a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-2"/></svg>
+     Unduh Forecast
+    </button>
+   </div>
+   <p id="fcStatus" class="side-note mt-2">Sumber: Open-Meteo (api.open-meteo.com) · tanpa API key · data diunduh langsung ke browser Anda.</p>
   </div>
 
   <div id="fcWrap" class="hidden space-y-4">
-   <div class="grid md:grid-cols-3 gap-4">
-    <div class="panel p-4 reveal flex items-center gap-4">
+   <div class="weather-grid">
+    <div class="panel reveal weather-now">
      <div id="curIcon" class="wi"></div>
-     <div><p class="text-[10px] uppercase tracking-widest text-slate-500 font-bold">Cuaca saat ini</p>
-      <p id="curTeks" class="text-2xl font-extrabold num" style="color:var(--skydeep)">–</p>
-      <p id="curDetail" class="text-[11px] text-slate-500"></p></div>
+     <div><p class="eyebrow">Cuaca saat ini</p>
+      <p id="curTeks" class="weather-temp num">–</p>
+      <p id="curDetail" class="side-note"></p></div>
     </div>
-    <div class="panel p-4 reveal flex items-center gap-4">
-     <svg width="120" height="120" viewBox="0 0 120 120" class="-my-2">
-      <circle cx="60" cy="60" r="50" fill="none" stroke="#E2E8F0" stroke-width="12"/>
-      <circle id="gaugeArc" cx="60" cy="60" r="50" fill="none" stroke="#40916C" stroke-width="12" stroke-linecap="round"
+    <div class="panel reveal score-card">
+     <svg width="124" height="124" viewBox="0 0 120 120" class="-my-2" aria-hidden="true">
+      <circle cx="60" cy="60" r="50" fill="none" stroke="#E7F0EA" stroke-width="11"/>
+      <circle id="gaugeArc" cx="60" cy="60" r="50" fill="none" stroke="#40916C" stroke-width="11" stroke-linecap="round"
         stroke-dasharray="314.16" stroke-dashoffset="314.16" transform="rotate(-90 60 60)"/>
-      <text id="gaugeVal" x="60" y="58" text-anchor="middle" font-size="26" font-weight="800" fill="#1B4332">0</text>
-      <text x="60" y="76" text-anchor="middle" font-size="9" fill="#64748B">SKOR /100</text>
+      <text id="gaugeVal" x="60" y="58" text-anchor="middle" font-size="27" font-weight="800" fill="#14332a">0</text>
+      <text x="60" y="77" text-anchor="middle" font-size="9" fill="#7A8F84" letter-spacing="1">SKOR /100</text>
      </svg>
-     <div><p class="text-[10px] uppercase tracking-widest text-slate-500 font-bold">Kelayakan tanam minggu ini</p>
+     <div><p class="eyebrow">Kelayakan tanam minggu ini</p>
       <p id="verdict" class="text-lg font-extrabold">–</p>
-      <p id="windowSaran" class="text-[11px] text-slate-500 mt-1"></p></div>
+      <p id="windowSaran" class="side-note mt-1"></p></div>
     </div>
-    <div class="panel p-4 reveal">
-     <p class="text-[10px] uppercase tracking-widest text-slate-500 font-bold mb-1">Catatan agronomis</p>
-     <ul id="fcNotes" class="text-[11.5px] space-y-1 list-disc ml-4 text-slate-600"></ul>
+    <div class="panel reveal">
+     <p class="eyebrow mb-1">Catatan agronomis</p>
+     <ul id="fcNotes" class="note-list"></ul>
     </div>
    </div>
 
-   <div class="panel p-4 reveal">
-    <h3 class="font-extrabold mb-2" style="color:var(--forest)">Prakiraan 7 Hari — <span id="fcLoc" class="text-slate-500 font-medium text-xs"></span></h3>
-    <div id="dayCards" class="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-7 gap-2"></div>
-    <div class="h-64 mt-4"><canvas id="c5"></canvas></div>
-   </div>
-
-   <div class="panel p-4 reveal">
-    <h3 class="font-extrabold" style="color:var(--forest)">Proyeksi Panen bila Tanam Hari Ini <span class="text-xs font-medium text-slate-500">(forecast 7 hari + klimatologi ERA5 lanjutan · [ASUMSI])</span></h3>
-    <div class="grid grid-cols-2 md:grid-cols-4 gap-3 mt-2" id="projCards"></div>
-    <p class="text-[11px] text-slate-500 mt-2">Estimasi produksi = hasil polong segar model (ton/ha) × luas lahan Anda. Pembanding: produktivitas Anda tahun 2024 × luas yang sama. Hari ke-8 dst. memakai klimatologi ERA5-Land Magelang sebagai lanjutan musim [ASUMSI].</p>
-   </div>
-
-   <div class="panel p-4 reveal">
-    <div class="flex items-center justify-between flex-wrap gap-2">
-     <h3 class="font-extrabold" style="color:var(--forest)">Tabel Forecast &amp; Skor Harian</h3>
-     <button id="btnFcCsv" class="py-1.5 px-3 rounded-lg text-white text-xs font-bold" style="background:var(--canopy)">⬇ forecast_7hari.csv</button>
+   <div class="panel reveal">
+    <div class="panel-head">
+     <div>
+      <h3>Prakiraan 7 hari</h3>
+      <p id="fcLoc" class="panel-sub">—</p>
+     </div>
+     <span class="meta-chip meta-sky">ICON / GFS blend</span>
     </div>
-    <div class="overflow-x-auto mt-2 text-xs" id="tblForecast"></div>
+    <div id="dayCards" class="day-grid"></div>
+    <div class="chart-box mt-4"><canvas id="c5"></canvas></div>
+   </div>
+
+   <div class="panel reveal">
+    <div class="panel-head">
+     <div>
+      <h3>Proyeksi panen bila tanam hari ini</h3>
+      <p>Forecast 7 hari + klimatologi ERA5 lanjutan <span class="tag-assume">ASUMSI</span></p>
+     </div>
+     <span class="meta-chip meta-soft">ton / ha</span>
+    </div>
+    <div id="projCards" class="kpi-grid four"></div>
+    <p class="side-note mt-3">Estimasi produksi = hasil polong segar model (ton/ha) × luas lahan Anda. Pembanding: produktivitas Anda tahun 2024 × luas yang sama. Hari ke-8 dst. memakai klimatologi ERA5-Land Magelang sebagai lanjutan musim [ASUMSI].</p>
+   </div>
+
+   <div class="panel reveal">
+    <div class="panel-head">
+     <div><h3>Tabel forecast &amp; skor harian</h3><p>Rincian variabel cuaca dan skor kelayakan tiap hari.</p></div>
+     <button id="btnFcCsv" class="btn btn-primary btn-sm">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4v11m0 0 4-4m-4 4-4-4"/><path d="M4 17v2a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-2"/></svg>
+      forecast_7hari.csv
+     </button>
+    </div>
+    <div class="table-wrap" id="tblForecast"></div>
    </div>
   </div>
  </section>
 
  <section id="tabTabel" class="hidden space-y-4">
-  <div class="panel p-4 reveal">
-   <div class="flex items-center justify-between flex-wrap gap-2">
-    <h3 class="font-extrabold" style="color:var(--forest)">Tabel Ringkasan 8 Skenario Sensitivitas</h3>
-    <button class="ekspor py-1.5 px-3 rounded-lg text-white text-xs font-bold" style="background:var(--canopy)" data-file="ringkasan">⬇ ringkasan_sensitivitas_iklim.csv</button>
+  <div class="panel reveal">
+   <div class="panel-head">
+    <div><h3>Ringkasan 5 proyeksi monsunal</h3><p>Bandingkan hasil, kebutuhan air, cekaman panas, dan perubahan produksi antar horizon proyeksi.</p></div>
+    <button class="ekspor btn btn-primary btn-sm" data-file="ringkasan">
+     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4v11m0 0 4-4m-4 4-4-4"/><path d="M4 17v2a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-2"/></svg>
+     ringkasan_sensitivitas_iklim.csv
+    </button>
    </div>
-   <div class="overflow-x-auto mt-2 text-xs" id="tblRingkasan"></div>
+   <div class="table-wrap" id="tblRingkasan"></div>
   </div>
-  <div class="panel p-4 reveal">
-   <div class="flex items-center justify-between flex-wrap gap-2">
-    <h3 class="font-extrabold" style="color:var(--forest)">Tabel Hasil Harian — <span id="judulTabelHarian" class="text-slate-500 font-medium text-xs"></span></h3>
-    <button class="ekspor py-1.5 px-3 rounded-lg text-white text-xs font-bold" style="background:var(--canopy)" data-file="harian">⬇ hasil_harian_aktif.csv</button>
+  <div class="panel reveal">
+   <div class="panel-head">
+    <div><h3>Hasil harian</h3><p id="judulTabelHarian" class="panel-sub">—</p></div>
+    <button class="ekspor btn btn-primary btn-sm" data-file="harian">
+     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4v11m0 0 4-4m-4 4-4-4"/><path d="M4 17v2a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-2"/></svg>
+     hasil_harian_aktif.csv
+    </button>
    </div>
-   <div class="overflow-auto mt-2 text-[11px] max-h-96" id="tblHarian"></div>
+   <div class="table-wrap tall" id="tblHarian"></div>
   </div>
  </section>
 
  <section id="tabRescue" class="hidden space-y-4">
-  <div class="panel p-4 reveal">
-   <div class="flex items-start justify-between flex-wrap gap-3">
-    <div class="max-w-3xl">
-     <h3 class="font-extrabold" style="color:var(--forest)">🛟 Mode Penyelamatan Panen — 3 Tuas Perawatan</h3>
-     <p class="text-xs text-slate-500 mt-1">Bandingkan <b>praktik petani saat ini</b> (mulsa bekas, pupuk kaku 21 HST, tanpa irigasi) dengan <b>paket adaptasi pilihan Anda</b> secara real-time: mulsa jerami kontur, pupuk P sinkron jam biologis tanaman (TU, bukan kalender), dan irigasi hanya di fase kritis berbunga. Mesin = port <code>climate_scenario_adaptation.R</code> (jurnal Susiawan 2018, Utami 2001, Nuryani 2019, Servina 2019, Ali 2025, Keil 2009). Tanggal tanam &amp; data cuaca mengikuti panel kiri.</p>
-    </div>
-    <div class="flex gap-2 flex-wrap">
-     <button id="btnPraktik" class="py-1.5 px-3 rounded-lg text-xs font-bold bg-slate-200 hover:bg-slate-300 transition">↺ Praktik petani</button>
-     <button id="btnPaket" class="btn-shine py-1.5 px-3 rounded-lg text-white text-xs font-bold transition hover:brightness-110" style="background:var(--canopy)">★ Paket penyuluh SLI</button>
+  <div class="panel reveal rescue-intro">
+   <div class="rescue-copy">
+    <span class="hero-eyebrow dark"><span class="live-dot"></span> Modul adaptasi</span>
+    <h3>Mode penyelamatan panen</h3>
+    <p>Bandingkan <b>praktik petani saat ini</b> (mulsa bekas, pupuk kaku 21 HST, tanpa irigasi) dengan <b>paket adaptasi pilihan Anda</b> secara real-time: mulsa jerami kontur, pupuk P sinkron jam biologis tanaman (TU, bukan kalender), dan irigasi hanya di fase kritis berbunga. Mesin = port <code>climate_scenario_adaptation.R</code>.</p>
+    <div class="rescue-actions">
+     <button id="btnPraktik" class="btn btn-ghost btn-sm">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/></svg> Praktik petani
+     </button>
+     <button id="btnPaket" class="btn btn-primary btn-sm btn-shine">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m12 3 2.4 5.4 5.6.6-4.2 3.9 1.2 5.6L12 15.7 7 18.5l1.2-5.6L4 9l5.6-.6L12 3Z"/></svg> Paket penyuluh SLI
+     </button>
     </div>
    </div>
-   <div class="mt-3 grid md:grid-cols-2 gap-4">
-    <div class="rounded-xl border border-slate-200 p-3 bg-slate-50">
-     <p class="text-xs font-extrabold mb-2" style="color:var(--forest)">🌦 Skenario iklim musim ini</p>
-     <div class="flex gap-2 flex-wrap mb-2" id="chipsSumber">
-      <button class="chip rounded-lg py-1.5 px-2 text-[11px] font-extrabold on" data-sumber="klim">📚 Klimatologi 2024</button>
-      <button class="chip rounded-lg py-1.5 px-2 text-[11px] font-extrabold" data-sumber="fc">🛰 Forecast live Open-Meteo</button>
+   <div class="rescue-side">
+    <div class="rescue-mini">
+     <p class="eyebrow">Skenario iklim musim ini</p>
+     <div class="chip-row" id="chipsSumber">
+      <button class="chip on" data-sumber="klim">📚 Klimatologi 2024</button>
+      <button class="chip" data-sumber="fc">🛰 Forecast live</button>
      </div>
-     <div id="resFcInfo" class="hidden mb-2 flex items-start gap-2 text-[11px] rounded-lg bg-sky-50 border border-sky-200 p-2">
+     <div id="resFcInfo" class="hidden info-strip">
       <span id="resFcTeks" class="flex-1"></span>
-      <button id="btnResRefresh" class="py-1 px-2 rounded-lg text-white text-[10px] font-bold whitespace-nowrap" style="background:#0369A1">↻ Perbarui</button>
+      <button id="btnResRefresh" class="btn btn-sky btn-xs">↻ Perbarui</button>
      </div>
-     <div class="flex gap-2 flex-wrap mb-3" id="chipsIklim">
-      <button class="chip rounded-lg py-1.5 px-2 text-[11px] font-extrabold" data-dt="0" data-fch="1">Normal</button>
-      <button class="chip rounded-lg py-1.5 px-2 text-[11px] font-extrabold on" data-dt="2" data-fch="0.8">El Niño +2 °C · hujan −20%</button>
-      <button class="chip rounded-lg py-1.5 px-2 text-[11px] font-extrabold" data-dt="3" data-fch="0.6">Kemarau ekstrem +3 °C · −40%</button>
+     <div class="chip-row mt-2" id="chipsIklim">
+      <button class="chip" data-dt="0" data-fch="1">Normal</button>
+      <button class="chip on" data-dt="2" data-fch="0.8">El Niño +2 °C · −20%</button>
+      <button class="chip" data-dt="3" data-fch="0.6">Kemarau +3 °C · −40%</button>
      </div>
-     <label class="block text-[11px] font-semibold text-slate-600">Anomali suhu: <b id="lblRDT">+2.0</b> °C
-      <input id="rngRDT" type="range" min="0" max="4" step="0.5" value="2" class="w-full accent-emerald-700"></label>
-     <label class="block text-[11px] font-semibold text-slate-600 mt-2">Faktor curah hujan: <b id="lblRFCH">0.80</b>×
-      <input id="rngRFCH" type="range" min="0.5" max="1.3" step="0.05" value="0.8" class="w-full accent-emerald-700"></label>
+     <div class="slider-row">
+      <label>Anomali suhu <b id="lblRDT">+2.0</b> °C
+       <input id="rngRDT" type="range" min="0" max="4" step="0.5" value="2"></label>
+      <label>Faktor curah hujan <b id="lblRFCH">0.80</b>×
+       <input id="rngRFCH" type="range" min="0.5" max="1.3" step="0.05" value="0.8"></label>
+     </div>
     </div>
-    <div class="rounded-xl border border-slate-200 p-3 bg-slate-50">
-     <p class="text-xs font-extrabold mb-2" style="color:var(--forest)">🧭 Jejak keputusan paket Anda</p>
-     <div id="rescueMeta" class="flex flex-wrap gap-2 text-[11px]"></div>
-     <div id="resSaranWrap" class="hidden mt-3 rounded-lg border border-emerald-200 bg-emerald-50 p-2">
+    <div class="rescue-mini">
+     <p class="eyebrow">Jejak keputusan paket Anda</p>
+     <div id="rescueMeta" class="meta-list"></div>
+     <div id="resSaranWrap" class="hidden advice-box">
       <p class="text-[11px] font-extrabold" style="color:var(--forest)">✨ Saran otomatis dari cuaca minggu ini</p>
-      <ul id="resSaran" class="list-disc ml-4 mt-1 space-y-0.5 text-[11px] text-slate-600"></ul>
-      <button id="btnSaran" class="mt-2 py-1 px-2 rounded-lg text-white text-[10px] font-bold" style="background:var(--canopy)">Terapkan saran</button>
+      <ul id="resSaran"></ul>
+      <button id="btnSaran" class="btn btn-primary btn-xs mt-2">Terapkan saran</button>
      </div>
-     <p class="text-[11px] text-slate-500 mt-2">Baseline konvensional selalu: mulsa bekas 1,5 th + P 58 kg kaku 21 HST + tanpa irigasi/PHT <i>[Ali et al. 2025]</i>. Semua angka dihitung ulang seketika saat tuas digeser.</p>
+     <p class="side-note mt-2">Baseline konvensional: mulsa bekas 1,5 th + P 58 kg kaku 21 HST + tanpa irigasi/PHT <i>[Ali et al. 2025]</i>. Semua angka dihitung ulang seketika.</p>
     </div>
    </div>
   </div>
 
-  <div class="panel p-4 reveal">
-   <h3 class="font-extrabold mb-3" style="color:var(--forest)">🎛 Tiga Tuas Perawatan</h3>
-   <div class="grid md:grid-cols-3 gap-3">
+  <div class="panel reveal">
+   <div class="panel-head">
+    <div><h3>Tiga tuas perawatan</h3><p>Nyalakan tuas dan bandingkan hasilnya secara langsung dengan praktik konvensional.</p></div>
+    <span class="meta-chip meta-soft">real-time</span>
+   </div>
+   <div class="tuas-grid">
     <div class="tuas-card" id="cardMulsa">
-     <div class="flex items-center justify-between gap-2">
-      <p class="text-xs font-extrabold" style="color:var(--forest)">1 · Mulsa jerami + guludan kontur</p>
+     <div class="tuas-head">
+      <span class="tuas-num">1</span>
+      <p>Mulsa jerami + guludan kontur</p>
       <label class="switch"><input type="checkbox" id="swMulsa"><span class="sl"></span></label>
      </div>
-     <p class="text-[11px] text-slate-500 mt-2">Limpasan 35% → <b>12,6%</b>, evaporasi tanah lebih lambat (U 12 → 7,5 mm), suhu mikro −0,4 °C, P tercuci 19,5% → 1,5% <i>[Susiawan et al. 2018; Utami 2001]</i>.</p>
+     <p class="tuas-desc">Limpasan 35% → <b>12,6%</b>, evaporasi tanah lebih lambat (U 12 → 7,5 mm), suhu mikro −0,4 °C, P tercuci 19,5% → 1,5% <i>[Susiawan et al. 2018; Utami 2001]</i>.</p>
     </div>
     <div class="tuas-card" id="cardPupuk">
-     <p class="text-xs font-extrabold mb-1" style="color:var(--forest)">2 · Pupuk P tepat jam biologis</p>
-     <label class="block text-[11px] font-semibold text-slate-600">Dosis P₂O₅: <b id="lblDosis">58.0</b> kg/ha
-      <input id="rngDosis" type="range" min="58" max="133" step="0.1" value="58" class="w-full accent-emerald-700"></label>
-     <div class="mt-2 space-y-1 text-[11px] font-semibold text-slate-600">
-      <label class="flex items-center gap-2 cursor-pointer"><input type="radio" name="jadwalP" value="kaku_21hst" checked class="accent-emerald-700"> Kaku 21 HST (kalender petani)</label>
-      <label class="flex items-center gap-2 cursor-pointer"><input type="radio" name="jadwalP" value="kaku_14hst" class="accent-emerald-700"> Kaku 14 HST (kalender)</label>
-      <label class="flex items-center gap-2 cursor-pointer"><input type="radio" name="jadwalP" value="sinkron_TU76" class="accent-emerald-700"> Sinkron jam biologis (TU = 76 °C·hari)</label>
+     <div class="tuas-head">
+      <span class="tuas-num">2</span>
+      <p>Pupuk P tepat jam biologis</p>
      </div>
-     <p class="text-[11px] text-slate-500 mt-2">Optimum kuadratik <b>97,9 kg/ha</b> <i>[Nuryani et al. 2019]</i>. Jadwal sinkron menunggu tanaman benar-benar masuk fase 2 — bukan tanggal kalender yang kaku saat musim bergeser.</p>
+     <label class="tuas-slider">Dosis P₂O₅: <b id="lblDosis">58.0</b> kg/ha
+      <input id="rngDosis" type="range" min="58" max="133" step="0.1" value="58"></label>
+     <div class="radio-list">
+      <label><input type="radio" name="jadwalP" value="kaku_21hst" checked> Kaku 21 HST <span>kalender petani</span></label>
+      <label><input type="radio" name="jadwalP" value="kaku_14hst"> Kaku 14 HST <span>kalender</span></label>
+      <label><input type="radio" name="jadwalP" value="sinkron_TU76"> Sinkron jam biologis <span>TU = 76 °C·hari</span></label>
+     </div>
+     <p class="tuas-desc">Optimum kuadratik <b>97,9 kg/ha</b> <i>[Nuryani et al. 2019]</i>. Jadwal sinkron menunggu tanaman masuk fase 2 — bukan tanggal kalender yang kaku saat musim bergeser.</p>
     </div>
     <div class="tuas-card" id="cardAir">
-     <div class="flex items-center justify-between gap-2">
-      <p class="text-xs font-extrabold" style="color:var(--forest)">3 · Irigasi kritis berbunga</p>
+     <div class="tuas-head">
+      <span class="tuas-num">3</span>
+      <p>Irigasi kritis berbunga</p>
       <label class="switch"><input type="checkbox" id="swIrig"><span class="sl"></span></label>
      </div>
-     <p class="text-[11px] text-slate-500 mt-2">Tetes <b>6,5 mm/hari</b> hanya fase 3–4 (bunga–polong) saat air tanah &lt; 45% tersedia <i>[Servina 2019; FAO-56 p = 0,45]</i>. Hemat air, tepat sasaran.</p>
-     <div class="flex items-center justify-between gap-2 mt-3 pt-2 border-t border-slate-200">
-      <p class="text-xs font-extrabold" style="color:var(--forest)">＋ PHT hayati (bonus)</p>
-      <label class="switch"><input type="checkbox" id="swPHT"><span class="sl"></span></label>
+     <p class="tuas-desc">Tetes <b>6,5 mm/hari</b> hanya fase 3–4 (bunga–polong) saat air tanah &lt; 45% tersedia <i>[Servina 2019; FAO-56 p = 0,45]</i>. Hemat air, tepat sasaran.</p>
+     <div class="tuas-bonus">
+      <div class="tuas-head">
+       <span class="tuas-num plus">＋</span>
+       <p>PHT hayati <small>bonus</small></p>
+       <label class="switch"><input type="checkbox" id="swPHT"><span class="sl"></span></label>
+      </div>
+      <p class="tuas-desc">Pengendalian hama terpadu menekan tekanan OPT saat panas &amp; hujan ekstrem <i>[ASUMSI modul adaptasi R]</i>.</p>
      </div>
-     <p class="text-[11px] text-slate-500 mt-1">Pengendalian hama terpadu menekan tekanan OPT saat panas &amp; hujan ekstrem <i>[ASUMSI modul adaptasi R]</i>.</p>
     </div>
    </div>
   </div>
 
-  <div id="rescueKPI" class="grid grid-cols-2 md:grid-cols-3 xl:grid-cols-6 gap-3 reveal"></div>
+  <div id="rescueKPI" class="kpi-grid reveal"></div>
 
-  <div class="grid lg:grid-cols-2 gap-4">
-   <div class="panel p-4 reveal">
-    <p class="text-xs text-center font-semibold text-slate-600">Akumulasi Polong Segar (ton/ha) — konvensional vs paket Anda</p>
-    <div class="h-64"><canvas id="c6a"></canvas></div>
+  <div class="chart-grid two">
+   <div class="panel reveal">
+    <p class="chart-title">Akumulasi polong segar <span>ton/ha · konvensional vs paket Anda</span></p>
+    <div class="chart-box"><canvas id="c6a"></canvas></div>
    </div>
-   <div class="panel p-4 reveal">
-    <p class="text-xs text-center font-semibold text-slate-600">WDF harian (kiri) &amp; irigasi presisi (batang, kanan, mm)</p>
-    <div class="h-64"><canvas id="c6b"></canvas></div>
+   <div class="panel reveal">
+    <p class="chart-title">WDF harian &amp; irigasi presisi <span>garis = WDF · batang = mm</span></p>
+    <div class="chart-box"><canvas id="c6b"></canvas></div>
    </div>
   </div>
 
-  <div class="panel p-4 reveal">
-   <div class="flex items-center justify-between flex-wrap gap-2">
-    <h3 class="font-extrabold" style="color:var(--forest)">💰 Ekonomi Usahatani — dana petani lebih aman</h3>
-    <div class="flex items-center gap-2 flex-wrap text-[11px] font-semibold text-slate-600">
-     <label>Harga Rp/kg <input id="inpHarga" type="number" min="1000" step="500" value="5000" class="w-24 ml-1 px-2 py-1 rounded-lg border border-slate-300 text-xs"></label>
-     <label>Sistem <select id="selSistem" class="ml-1 px-2 py-1 rounded-lg border border-slate-300 text-xs"><option value="monokultur">Monokultur</option><option value="tumpangsari">Tumpangsari</option></select></label>
-     <span class="px-2 py-1 rounded-lg bg-emerald-50 border border-emerald-200">Luas: <b id="resLuas">1</b> ha (panel 🛰)</span>
+  <div class="panel reveal">
+   <div class="panel-head">
+    <div><h3>Ekonomi usahatani</h3><p>Pendapatan bersih, risiko, dan proyeksi skala kabupaten.</p></div>
+    <div class="econ-controls">
+     <label>Harga Rp/kg <input id="inpHarga" type="number" min="1000" step="500" value="5000"></label>
+     <label>Sistem <select id="selSistem"><option value="monokultur">Monokultur</option><option value="tumpangsari">Tumpangsari</option></select></label>
+     <span class="meta-chip meta-soft">Luas <b id="resLuas">1</b> ha</span>
     </div>
    </div>
-   <div class="overflow-x-auto mt-2 text-xs" id="tblEkon"></div>
-   <p class="text-[11px] text-slate-500 mt-2" id="ekonDaerah"></p>
-   <p class="text-[11px] text-slate-400 mt-1">Biaya &amp; ambang jatuh diskalakan dari usaha tani contoh 782 m² <i>[KONVERSI; Ali et al. 2025]</i>. Risiko = peluang pendapatan bersih &lt; ambang dari 500 simulasi Monte Carlo (galat hasil ±18% konv / ±12% paket; seed 450) <i>[Keil et al. 2009; ASUMSI]</i>.</p>
+   <div class="table-wrap" id="tblEkon"></div>
+   <p class="region-note" id="ekonDaerah"></p>
+   <p class="side-note mt-1">Biaya &amp; ambang jatuh diskalakan dari usaha tani contoh 782 m² <i>[KONVERSI; Ali et al. 2025]</i>. Risiko = peluang pendapatan bersih &lt; ambang dari 500 simulasi Monte Carlo (galat hasil ±18% konv / ±12% paket; seed 450) <i>[Keil et al. 2009; ASUMSI]</i>.</p>
   </div>
 
-  <div class="panel p-4 reveal">
-   <div class="flex items-center justify-between flex-wrap gap-2">
-    <h3 class="font-extrabold" style="color:var(--forest)">🏆 Peringkat 16 Kombinasi Perawatan (iklim saat ini)</h3>
+  <div class="panel reveal">
+   <div class="panel-head">
+    <div><h3>Peringkat kombinasi perawatan</h3><p>16 kombinasi tuas diurutkan dari pendapatan bersih pada iklim aktif.</p></div>
     <div class="flex gap-2 flex-wrap">
-     <button id="btnResCsvHarian" class="py-1.5 px-3 rounded-lg text-white text-xs font-bold" style="background:var(--canopy)">⬇ harian_konv_vs_paket.csv</button>
-     <button id="btnResCsvEkon" class="py-1.5 px-3 rounded-lg text-white text-xs font-bold" style="background:var(--canopy)">⬇ evaluasi_ekonomi.csv</button>
+     <button id="btnResCsvHarian" class="btn btn-ghost btn-sm">⬇ harian_konv_vs_paket.csv</button>
+     <button id="btnResCsvEkon" class="btn btn-ghost btn-sm">⬇ evaluasi_ekonomi.csv</button>
     </div>
    </div>
-   <div class="overflow-x-auto mt-2 text-xs" id="tblKomb"></div>
-   <p class="text-[11px] text-slate-500 mt-2">Klik <b>Terapkan</b> untuk memindahkan kombinasi ke tuas di atas. Peringkat diurutkan dari pendapatan bersih tertinggi pada skenario iklim yang sedang aktif.</p>
+   <div class="table-wrap" id="tblKomb"></div>
+   <p class="side-note mt-2">Klik <b>Terapkan</b> untuk memindahkan kombinasi ke tuas di atas.</p>
   </div>
  </section>
 
  <section id="tabRumus" class="hidden space-y-4">
-  <div class="panel p-4 reveal">
-   <h3 class="font-extrabold mb-2" style="color:var(--forest)">Daftar Parameter, Tag Sumber &amp; Rujukan</h3>
-   <div class="overflow-x-auto text-xs" id="tblParamDoc"></div>
+  <div class="panel reveal">
+   <div class="panel-head">
+    <div><h3>Daftar parameter &amp; rujukan</h3><p>Setiap nilai default diberi tag sumber: pustaka, konversi, kalibrasi, atau asumsi.</p></div>
+    <span class="meta-chip meta-soft">transparansi model</span>
+   </div>
+   <div class="table-wrap tall" id="tblParamDoc"></div>
   </div>
-  <div class="panel p-4 reveal">
-   <h3 class="font-extrabold mb-2" style="color:var(--forest)">Algoritma &amp; Rumus Inti (identik dengan Skenario_Iklim.R)</h3>
+  <div class="panel reveal prose-card">
+   <div class="panel-head">
+    <div><h3>Algoritma &amp; rumus inti</h3><p>Identik dengan port <code>Skenario_Iklim.R</code>; urutan tahap mengikuti mesin simulasi.</p></div>
+    <span class="meta-chip meta-soft">FAO-56 · Ritchie</span>
+   </div>
    <ol class="list-decimal ml-5 space-y-3 text-[13px]">
     <li><b>Tahap 0 — Pra-pemrosesan &amp; perturbasi:</b> kode missing BMKG (<code>-, NA, 8888, 9999</code>) → NaN; urut &amp; hapus duplikat tanggal; imputasi <i>[ASUMSI]</i> non-hujan = rerata kolom, hujan = 0 mm. Skenario: T′ = T + ΔT; CH′ = max(0, CH × faktor_CH).</li>
     <li><b>Tahap 1 — Fenologi Thermal Unit:</b> TU<sub>hari</sub> = max(T′ − T<sub>b</sub>, 0); panen saat ΣTU ≥ 972 °C·hari (76/306/79/392/119) <i>[PUSTAKA: Dapaah et al. 1999; Skripsi IPB 2024]</i>.</li>
     <li><b>Tahap 3a — ETo Penman-Monteith FAO-56:</b> RS dari <code>ssrd_mj</code>, fallback Angstrom-Prescott (a=0.25, b=0.50); ET<sub>c</sub> = K<sub>c</sub>(fase) × ET<sub>o</sub> <i>[PUSTAKA: Allen et al. 1998]</i>.</li>
     <li><b>Tahap 3b-c — Neraca air:</b> intersepsi Zinke (LAI≤3: 1.0×LAI; &gt;3: 1.27 mm); limpasan 35% <i>[ASUMSI]</i>; perkolasi di atas KL×Zr; evaporasi Ritchie 2 tahap (U=12 mm, α=5.08) <i>[PUSTAKA: Ritchie 1998]</i>; WDF = T<sub>a</sub>/T<sub>m</sub>.</li>
-    <li><b>Tahap 3d — Biomassa:</b> Q<sub>int</sub> = RS(1−e<sup>−k·LAI</sup>) <i>[k=0.63 Manshuri et al. 2015]</i>; B<sub>a</sub> = RUE·Q<sub>int</sub>·WDF; R<sub>g</sub> = 0.32·B<sub>a</sub> <i>[Amthor 2000]</i>; R<sub>m</sub> = 0.031·Q₁₀·W dibatasi stok; partisi 5 fase <i>[ASUMSI]</i>.</li>
-    <li><b>Konversi hasil</b> <i>[KONVERSI]</i>: 1 g BK/m² = 0,01 ton BK/ha; segar = BK ÷ (1−0,942) <i>[Skripsi IPB 2024 hal. 21]</i>; validasi BPS Magelang 2024 = 6.400,4 ton ÷ 914 ha = 7,00 ton/ha <i>[BPS 2024]</i>.</li>
+    <li><b>Tahap 3d — Biomassa:</b> Q<sub>int</sub> = RS(1−e<sup>−k·LAI</sup>) <i>[k=0.63 Manshuri et al. 2015]</i>; B<sub>a</sub> = RUE·Q<sub>int</sub>·WDF; R<sub>g</sub> = 0.32·B<sub>a</sub> <i>[Amthor 2000]</i>; R<sub>m</sub> = km·Q₁₀·W (km = 0,031, Q₁₀ = 2<sup>(T−20)/10</sup>) <i>[Iesel & Seymour 2000; Handoko 1994]</i>; partisi 5 fase — fase 5 daun senesens → LAI turun menjelang panen <i>[ASUMSI]</i>.</li>
+    <li><b>Konversi hasil</b> <i>[KONVERSI]</i>: 1 g BK/m² = 0,01 ton BK/ha; segar = BK ÷ (1−0,90) <i>[kadar air polong buncis segar 90%]</i>; acuan rata-rata BPS Magelang 2024 = 6.400,4 ton ÷ 914 ha = 7,00 ton/ha <i>[BPS 2024]</i>.</li>
     <li><b>Kontrol kekekalan massa:</b> |residu| air &amp; biomassa &lt; 10⁻¹² (KPI Card 6).</li>
    </ol>
   </div>
-  <div class="panel p-4 reveal">
-   <h3 class="font-extrabold mb-2" style="color:var(--forest)">Modul Kelayakan Tanam (Open-Meteo)</h3>
+  <div class="panel reveal prose-card">
+   <div class="panel-head">
+    <div><h3>Modul kelayakan tanam</h3><p>Forecast Open-Meteo, skor harian, dan aturan saran tuas otomatis.</p></div>
+    <span class="meta-chip meta-sky">Open-Meteo</span>
+   </div>
    <ul class="list-disc ml-5 space-y-2 text-[13px]">
     <li><b>Sumber forecast</b> <i>[PUSTAKA]</i>: Open-Meteo Forecast API (open-meteo.com, model ICON/GFS blend) — variabel harian: suhu maks/min, curah hujan, probabilitas hujan, RH rata-rata, angin 10 m, radiasi gelombang pendek, durasi penyinaran, ET₀ FAO. Geocoding: Open-Meteo Geocoding API.</li>
     <li><b>Skor harian</b> <i>[ASUMSI]</i>: 0,45·suhu + 0,25·hujan + 0,20·RH + 0,10·angin. Suhu optimum buncis 18–26 °C (penalti linear di luar rentang; T<sub>maks</sub>&gt;32 °C dibatasi 45 — risiko gugur bunga); hujan harian ≤5 mm ideal, 5–20 mm penalti ringan, 20–40 mm penalti genangan, &gt;40 mm berat; RH optimum 60–85%; angin ≤20 km/jam (≈5,5 m/s) ideal, penalti linear di atasnya.</li>
@@ -604,18 +1538,24 @@ input[type=range]::-webkit-slider-thumb:hover{transform:scale(1.2)}
     <li><b>Saran tuas otomatis</b> <i>[ASUMSI]</i> dari statistik minggu forecast: mulsa jerami ON bila hujan 7 hari &lt;20 mm (kering), &gt;120 mm (erosi), atau ada hari T<sub>maks</sub>&gt;32 °C (suhu mikro); irigasi kritis ON bila hujan &lt;25 mm; PHT hayati ON bila ada hari &gt;32 °C atau RH rerata &gt;85% dengan hujan &gt;60 mm; pupuk P selalu sinkron TU-76 dosis optimum 97,9 kg/ha.</li>
    </ul>
   </div>
-  <div class="panel p-4 reveal">
-   <h3 class="font-extrabold mb-2" style="color:var(--forest)">Penegasan Asumsi Model Utama (arahan review)</h3>
+  <div class="panel reveal prose-card">
+   <div class="panel-head">
+    <div><h3>Penegasan asumsi model</h3><p>Batasan yang perlu dibaca sebelum menafsirkan hasil simulasi.</p></div>
+    <span class="meta-chip">ASUMSI</span>
+   </div>
    <ul class="list-disc ml-5 space-y-2 text-[13px]">
     <li><b>Kedalaman zona akar (Zr) KONSTAN 300 mm</b> sepanjang periode simulasi <i>[ASUMSI]</i> — tidak ada dinamika kedalaman akar per fase; seluruh neraca air memakai satu nilai Zr yang sama dari tanam sampai panen.</li>
     <li><b>Fraksi limpasan (runoff) TETAP 0,35</b> sepanjang musim <i>[ASUMSI praktik konvensional]</i> — tidak diturunkan dari kemiringan lahan. Modul adaptasi mengganti nilai ini menjadi 0,126 hanya bila mulsa jerami + guludan kontur aktif <i>[Susiawan et al. 2018]</i>.</li>
     <li><b>Kemiringan lahan dalam DERAJAT, bukan persen:</b> 26° ≈ kelandaian 48,8% <i>[PUSTAKA konteks lahan]</i>. Nilai ini bersifat konteks lokasi dan <u>bukan</u> pengali runoff; slider parameter dibatasi 0–60°.</li>
     <li><b>Guard biomassa &amp; partisi:</b> fraksi partisi dipaksa rentang [0,1] dan jumlah tiap baris dinormalisasi = 1 (kekekalan massa); stok organ diberi lantai ≥ 0 dan respirasi dibatasi stok yang tersedia, sehingga biomassa tidak pernah negatif. Lantai LAI numerik 0,02.</li>
-    <li><b>Polong kering → segar adalah ASUMSI + KONVERSI, bukan pengukuran:</b> kadar air polong konstan 94,2% <i>[Skripsi IPB 2024 hal. 21]</i>; BK = berat kering oven. Input dibatasi 0,80–0,97 agar faktor konversi 1/(1−KA) tetap fisikal (tidak meledak mendekati 1).</li>
+    <li><b>Polong kering → segar adalah ASUMSI + KONVERSI, bukan pengukuran:</b> kadar air polong konstan 90% <i>[standar polong buncis segar]</i>; BK = berat kering oven. Input dibatasi 0,80–0,97 agar faktor konversi 1/(1−KA) tetap fisikal (tidak meledak mendekati 1).</li>
    </ul>
   </div>
-  <div class="panel p-4 reveal">
-   <h3 class="font-extrabold mb-2" style="color:var(--forest)">Modul Penyelamatan Panen (port climate_scenario_adaptation.R)</h3>
+  <div class="panel reveal prose-card">
+   <div class="panel-head">
+    <div><h3>Modul penyelamatan panen</h3><p>Port <code>climate_scenario_adaptation.R</code>: tuas, ekonomi, dan Monte Carlo.</p></div>
+    <span class="meta-chip meta-soft">adaptasi</span>
+   </div>
    <ul class="list-disc ml-5 space-y-2 text-[13px]">
     <li><b>Parameter modul</b>: T<sub>b</sub> 10 °C; K<sub>c</sub> [0,40; 0,75; 1,15; 1,10; 0,85]; KL 0,34 / TLP 0,14 (Latosol); RUE 1,85 g/MJ; SLA 0,024 m²/g; partisi 5×4 (akar,batang,daun,polong) <i>[ASUMSI baris = 1]</i>; Zr 300 mm konstan; ETo FAO-56 dengan T<sub>maks</sub>/T<sub>min</sub> terpisah — bila data hanya suhu rerata, T<sub>maks/min</sub> = rerata ± 4,5 °C (rentang diurnal 9 °C <i>[ASUMSI]</i>).</li>
     <li><b>Tuas 1 — mulsa</b>: bekas 1,5 th (runoff 0,35; U 12; α 5,08; cuci P 0,195) vs jerami kontur (runoff 0,126; U 7,5; α 3,15; ΔT mikro −0,40 °C; cuci P 0,015) <i>[PUSTAKA: Susiawan et al. 2018 Windusari; Utami 2001; Ali et al. 2025]</i>.</li>
@@ -663,9 +1603,13 @@ input[type=range]::-webkit-slider-thumb:hover{transform:scale(1.2)}
   <button id="btnTourNext" class="flex-1 py-2 rounded-lg text-xs font-extrabold text-white btn-shine" style="background:linear-gradient(120deg,var(--forest),var(--leaf))">Lanjut →</button>
  </div>
 </div>
+<button id="btnTop" title="Kembali ke atas" aria-label="Kembali ke atas">
+ <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m18 15-6-6-6 6"/></svg>
+</button>
 <div id="toasts"></div>
 <script src="intro.js"></script>
 <script src="app.js"></script>
 <script src="growth.js"></script>
+<script src="app_lab.js"></script>
 </body>
 </html>

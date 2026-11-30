@@ -34,7 +34,7 @@
 
   function load() {
     let res = null;
-    try { res = (state.aktifIdx >= 8 ? state.custom && state.custom.res : state.hasil[state.aktifIdx]); } catch (e) { }
+    try { res = state.hasil[state.aktifIdx]; } catch (e) { }
     if (!res || !res.harian || !res.harian.length) { rows = []; return false; }
     rows = res.harian;
     maxHst = rows.length;
@@ -44,7 +44,7 @@
     maxPolong = Math.max(0.001, ...rows.map(r => r.Polong || 0));
     phaseStart = [1, 1, 1, 1, 1];
     for (const r of rows) { const f = +r.Fase.slice(-1); if (f >= 1 && f <= 5 && phaseStart[f - 1] === 1) phaseStart[f - 1] = r.HST; }
-    try { $("tumbuhSken").textContent = state.aktifIdx >= 8 ? `Kustom ΔT=${state.custom.dT}°C · CH×${state.custom.fCH}` : state.ringkas[state.aktifIdx].Skenario; } catch (e) { }
+    try { $("tumbuhSken").textContent = state.ringkas[state.aktifIdx].Skenario; } catch (e) { }
     buildControls();
     hst = 1; lastInt = -1;
     return true;
