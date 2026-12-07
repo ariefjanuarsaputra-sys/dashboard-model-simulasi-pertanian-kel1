@@ -70,7 +70,7 @@ function countUp(el) {
   const to = parseFloat(el.dataset.to), dec = +(el.dataset.dec || 0), suf = el.dataset.suf || "";
   const from = parseFloat(el.dataset.from || 0), t0 = performance.now(), dur = 750;
   function step(t) {
-    const k = Math.min(1, (t - t0) / dur), e = 1 - Math.pow(1 - k, 3);
+    const k = Math.max(0, Math.min(1, (t - t0) / dur)), e = 1 - Math.pow(1 - k, 3);
     el.textContent = (from + (to - from) * e).toFixed(dec) + suf;
     if (k < 1) requestAnimationFrame(step); else el.dataset.from = to;
   }
@@ -185,12 +185,12 @@ function renderKPI() {
   const okMass = rk.maksResiduAir < WARN && rk.maksResiduBiomassa < WARN;
   const num = (v, dec, suf = "") => `<span class="countup" data-to="${v}" data-dec="${dec}" data-suf="${suf}">0</span>`;
   el.innerHTML =
-    kpiCard("", UI_ICONS.calendar, "Umur Panen", num(rk.Umur_Panen_HST, 0, " HST"), "saat ΣTU = 972 °C·hari") +
-    kpiCard("k-red", UI_ICONS.bean, "Polong Segar", num(rk.ProdPolong_tonSegar_ha, 2, " t/ha"), `potensi ${gap >= 0 ? "+" : ""}${gap.toFixed(1)}% vs rata-rata BPS ${P.target_bps_segar} t/ha`) +
-    kpiCard("k-amber", UI_ICONS.wheat, "Polong Kering", num(rk.ProdPolong_tonBK_ha, 3, " t/ha"), `Δ vs baseline: ${rk.Perubahan_Hasil_pct >= 0 ? "+" : ""}${rk.Perubahan_Hasil_pct}%`) +
-    kpiCard("k-sky", UI_ICONS.drop, "ETc / ETa", `${num(rk.Total_ETc_mm, 0)} / ${num(rk.Total_ETa_mm, 0)} mm`, "kebutuhan vs penggunaan air") +
-    kpiCard("k-sky", UI_ICONS.wave, "Rerata WDF", num(rk.Rerata_WDF, 3), "1 = tanpa cekaman air") +
-    kpiCard(okMass ? "k-valid" : "k-red", UI_ICONS.shield, "Kekekalan Massa", okMass ? `<span class="val-neutral">✓ VALID</span>` : `<span class="val-danger">✗ CEK</span>`, `|residu| maks ${rk.maksResiduAir.toExponential(1)} mm`);
+    kpiCard("", UI_ICONS.calendar, "Umur panen", num(rk.Umur_Panen_HST, 0, " HST"), "hari sampai siap panen") +
+    kpiCard("k-red", UI_ICONS.bean, "Polong segar", num(rk.ProdPolong_tonSegar_ha, 2, " t/ha"), `potensi ${gap >= 0 ? "+" : ""}${gap.toFixed(1)}% vs rata-rata BPS ${P.target_bps_segar} t/ha`) +
+    kpiCard("k-amber", UI_ICONS.wheat, "Polong kering", num(rk.ProdPolong_tonBK_ha, 3, " t/ha"), `perubahan vs skenario historis: ${rk.Perubahan_Hasil_pct >= 0 ? "+" : ""}${rk.Perubahan_Hasil_pct}%`) +
+    kpiCard("k-sky", UI_ICONS.drop, "Kebutuhan / pakai air", `${num(rk.Total_ETc_mm, 0)} / ${num(rk.Total_ETa_mm, 0)} mm`, "ETc vs ETa (mm)") +
+    kpiCard("k-sky", UI_ICONS.wave, "Cekaman air (WDF)", num(rk.Rerata_WDF, 3), "1 = tanpa cekaman air") +
+    kpiCard(okMass ? "k-valid" : "k-red", UI_ICONS.shield, "Neraca model", okMass ? `<span class="val-neutral">✓ SEIMBANG</span>` : `<span class="val-danger">✗ PERLU CEK</span>`, `selisih air & biomassa ${rk.maksResiduAir.toExponential(1)}`);
   el.querySelectorAll(".countup").forEach(countUp);
   renderScenInfo();
   if (window.Growth) Growth.refresh();

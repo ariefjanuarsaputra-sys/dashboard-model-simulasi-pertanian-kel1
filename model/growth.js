@@ -7,6 +7,7 @@
 "use strict";
 (function () {
   const $ = id => document.getElementById(id);
+  const T = s => (window.UI && typeof UI.tx === "function") ? UI.tx(s) : s;
   const cv = $("growthCanvas"), ctx = cv.getContext("2d");
   const KL = 0.38, TLP = 0.15, ZR_CM = 30, SOIL_CM = 60;
   const HST_PER_SEC = 0.55;
@@ -156,14 +157,14 @@
     g.addColorStop(0, "#3E2A1A"); g.addColorStop(1, "#20130B");
     ctx.fillStyle = g; ctx.fillRect(0, y0 + topH, W, H - (y0 + topH));
     ctx.fillStyle = "rgba(240,229,213,.55)"; ctx.font = "10px 'Plus Jakarta Sans',sans-serif";
-    ctx.fillText("lapisan olah tanah · 0–20 cm", 12, y0 + 14);
+    ctx.fillText(T("lapisan olah tanah · 0–20 cm"), 12, y0 + 14);
     const zrH = ZR_CM * pxCm;
     ctx.fillStyle = "rgba(149,213,178,.13)"; ctx.fillRect(0, y0, W, zrH);
     ctx.strokeStyle = "rgba(149,213,178,.7)"; ctx.setLineDash([6, 4]); ctx.lineWidth = 1.2;
     ctx.strokeRect(.5, y0 + .5, W - 1, zrH - 1);
     ctx.setLineDash([]);
     ctx.fillStyle = "rgba(209,250,229,.92)";
-    ctx.fillText("ZONA PERAKARAN · Zr = 30 cm (konstan)", 12, y0 + zrH - 6);
+    ctx.fillText(T("ZONA PERAKARAN · Zr = 30 cm (konstan)"), 12, y0 + zrH - 6);
     const wet = clamp(c.kat / KL, 0, 1);
     ctx.fillStyle = wet >= TLP / KL ? `rgba(56,189,248,${.08 + .26 * wet})` : `rgba(248,113,113,${.16 + .10 * (1 - wet / (TLP / KL))})`;
     ctx.fillRect(0, y0, W, zrH);

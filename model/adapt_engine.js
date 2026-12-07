@@ -51,7 +51,7 @@ const JADWAL_P = [
   { id: "sinkron_TU76", label: "Sinkron jam biologis (TU = 76 °C·hari)" }
 ];
 
-function clamp(x, a, b) { return Math.min(b, Math.max(a, x)); }
+function clampA(x, a, b) { return Math.min(b, Math.max(a, x)); }
 
 /* ETo Penman-Monteith FAO-56 presisi penuh (port hitung_eto_fao56) */
 function etoFAO56(tmin, tmax, tavg, rh, u_z, DOY, ssrd, lama) {
@@ -60,24 +60,24 @@ function etoFAO56(tmin, tmax, tavg, rh, u_z, DOY, ssrd, lama) {
   const esTmin = 0.6108 * Math.exp(17.27 * tmin / (tmin + 237.3));
   const esTmax = 0.6108 * Math.exp(17.27 * tmax / (tmax + 237.3));
   const es = (esTmin + esTmax) / 2;
-  const ea = es * clamp(rh, 10, 100) / 100;
+  const ea = es * clampA(rh, 10, 100) / 100;
   const Delta = 4098 * (0.6108 * Math.exp(17.27 * tavg / (tavg + 237.3))) / Math.pow(tavg + 237.3, 2);
   const phi = ADAPT.lat * Math.PI / 180;
   const dr = 1 + 0.033 * Math.cos(2 * Math.PI * DOY / 365);
   const delta_sol = 0.409 * Math.sin(2 * Math.PI * DOY / 365 - 1.39);
-  const omega_s = Math.acos(clamp(-Math.tan(phi) * Math.tan(delta_sol), -1, 1));
+  const omega_s = Math.acos(clampA(-Math.tan(phi) * Math.tan(delta_sol), -1, 1));
   const N_jam = 24 / Math.PI * omega_s;
   const Ra = (24 * 60 / Math.PI) * 0.0820 * dr *
     (omega_s * Math.sin(phi) * Math.sin(delta_sol) + Math.cos(phi) * Math.cos(delta_sol) * Math.sin(omega_s));
   let RS;
   if (isFinite(ssrd) && ssrd > 0) RS = ssrd;
   else {
-    const n = isFinite(lama) ? clamp(lama, 0, N_jam) : 0.55 * N_jam;
+    const n = isFinite(lama) ? clampA(lama, 0, N_jam) : 0.55 * N_jam;
     RS = (ADAPT.a_ap + ADAPT.b_ap * (n / N_jam)) * Ra;
   }
   const Rso = (0.75 + 2e-5 * ADAPT.elev) * Ra;
   const Rns = (1 - ADAPT.albedo) * RS;
-  const rasio_awan = clamp(RS / Math.max(0.1, Rso), 0.25, 1);
+  const rasio_awan = clampA(RS / Math.max(0.1, Rso), 0.25, 1);
   const Rnl = 4.903e-9 * ((Math.pow(tmax + 273.16, 4) + Math.pow(tmin + 273.16, 4)) / 2) *
     (0.34 - 0.14 * Math.sqrt(Math.max(0, ea))) * (1.35 * rasio_awan - 0.35);
   const Rn = Rns - Rnl;
@@ -92,8 +92,8 @@ function etoFAO56(tmin, tmax, tavg, rh, u_z, DOY, ssrd, lama) {
 function simulasiAdaptasi(prep, tglMulai, deltaT, faktorCH, tuas) {
   const T = Object.assign({ mulsa: "bekas", dosisP: 58, jadwalP: "kaku_21hst", irigasi: false, pht: false }, tuas);
   const M = MULSA[T.mulsa] || MULSA.bekas;
-  const dosis = clamp(T.dosisP, 0, 200);
-  const KA = clamp(ADAPT.kadar_air, 0.80, 0.97);
+  const dosis = clampA(T.dosisP, 0, 200);
+  const KA = clampA(ADAPT.kadar_air, 0.80, 0.97);
   const src = prep.hari.filter(h => h.tgl.getTime() >= tglMulai.getTime())
     .map(h => Object.assign({}, h, { suhu: h.suhu + deltaT, ch: Math.max(0, h.ch * faktorCH) }));
   if (src.length < 2) return null;
@@ -201,7 +201,7 @@ function simulasiAdaptasi(prep, tglMulai, deltaT, faktorCH, tuas) {
     const AT = kapKL - kapTLP;
     const pAmb = ADAPT.p_ambang * AT;
     let WDFpot = tersedia >= pAmb ? 1 : tersedia / Math.max(1e-6, pAmb);
-    WDFpot = clamp(WDFpot, 0, 1);
+    WDFpot = clampA(WDFpot, 0, 1);
     const TaWant = Tm * WDFpot;
     const totalWant = TaWant + Es;
     let Ta, EsAkt;
@@ -215,9 +215,9 @@ function simulasiAdaptasi(prep, tglMulai, deltaT, faktorCH, tuas) {
 
     // biomassa: nutrisi P kuadratik x sinkronisasi, penalti panas & OPT, guard Rm
     const WbioAwal = Worg[0] + Worg[1] + Worg[2] + Worg[3];
-    const xP = clamp(P_aktif, 55, 133);
+    const xP = clampA(P_aktif, 55, 133);
     const yP = -0.2749 * xP * xP + 53.827 * xP - 616.43;
-    const faktorP = clamp((yP / yOpt) * sinkron + 0.15, 0.75, 1.12);
+    const faktorP = clampA((yP / yOpt) * sinkron + 0.15, 0.75, 1.12);
     const faktorPanas = (Tmax > 32 && (f === 2 || f === 3)) ? Math.max(0.55, 1 - 0.08 * (Tmax - 32)) : 1;
     let tekanan = 0;
     if (Tavg > 25) tekanan += 0.015 * (Tavg - 25);

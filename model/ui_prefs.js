@@ -1,0 +1,1135 @@
+/* ============================================================================
+ * UI_PREFS.JS — tema terang/gelap + bahasa Indonesia/Inggris
+ * Dimuat paling akhir agar semua modul simulasi sudah siap.
+ * ========================================================================== */
+(function () {
+  "use strict";
+
+  const $ = (s, r = document) => r.querySelector(s);
+  const $$ = (s, r = document) => Array.from(r.querySelectorAll(s));
+  const LS_THEME = "buncis_theme";
+  const LS_LANG = "buncis_lang";
+
+  /* ==========================================================================
+     1. TEMA
+     ========================================================================== */
+  const Theme = { current: "light" };
+
+  function systemTheme() {
+    try { return window.matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light"; }
+    catch (e) { return "light"; }
+  }
+
+  function storedTheme() {
+    try {
+      const t = localStorage.getItem(LS_THEME);
+      if (t === "dark" || t === "light") return t;
+    } catch (e) { }
+    return systemTheme();
+  }
+
+  function applyTheme(mode, persist) {
+    Theme.current = mode === "dark" ? "dark" : "light";
+    document.documentElement.setAttribute("data-theme", Theme.current);
+    if (persist) {
+      try { localStorage.setItem(LS_THEME, Theme.current); } catch (e) { }
+    }
+    const meta = document.querySelector('meta[name="theme-color"]');
+    if (meta) meta.setAttribute("content", Theme.current === "dark" ? "#06110c" : "#0f3d2e");
+
+    const btn = $("#btnTheme");
+    if (btn) {
+      btn.setAttribute("aria-pressed", Theme.current === "dark" ? "true" : "false");
+      const idTitle = Theme.current === "dark" ? "Aktifkan tema terang" : "Aktifkan tema gelap";
+      btn.title = Lang === "en" ? tx(idTitle) : idTitle;
+      btn.setAttribute("aria-label", btn.title);
+    }
+    themeCharts();
+  }
+
+  function chartColors() {
+    if (Theme.current === "dark") {
+      return {
+        text: "#9ab6a8", grid: "rgba(124,231,180,.08)", border: "rgba(124,231,180,.08)",
+        legend: "#9ab6a8", tooltipBg: "rgba(4,16,11,.96)", tooltipTitle: "#d8ffe9", tooltipBody: "#dcefe4"
+      };
+    }
+    return {
+      text: "#71867b", grid: "rgba(15,61,46,.06)", border: "rgba(15,61,46,.07)",
+      legend: "#5d7268", tooltipBg: "rgba(10,32,24,.94)", tooltipTitle: "#d8ffe9", tooltipBody: "#e8f7ef"
+    };
+  }
+
+  function setOrig(obj, key, darkVal, lightVal) {
+    if (!obj) return;
+    const storeKey = "__id_" + key;
+    if (obj[storeKey] === undefined) obj[storeKey] = obj[key];
+    obj[key] = Theme.current === "dark" ? darkVal : (obj[storeKey] === undefined ? lightVal : obj[storeKey]);
+  }
+
+  function styleChart(c) {
+    if (!c || !c.options) return;
+    const col = chartColors();
+    c.options.color = col.text;
+    const scales = c.options.scales || {};
+    Object.keys(scales).forEach(k => {
+      const sc = scales[k];
+      if (!sc) return;
+      if (sc.grid) setOrig(sc.grid, "color", col.grid, "rgba(15,61,46,.06)");
+      if (sc.ticks) setOrig(sc.ticks, "color", col.text, "#8da196");
+      if (sc.title) setOrig(sc.title, "color", col.text, "#8da196");
+      if (sc.border && typeof sc.border === "object") setOrig(sc.border, "color", "rgba(124,231,180,.12)", "rgba(15,61,46,.08)");
+    });
+    const lg = c.options.plugins && c.options.plugins.legend;
+    if (lg && lg.labels) setOrig(lg.labels, "color", col.legend, "#5d7268");
+    const tt = c.options.plugins && c.options.plugins.tooltip;
+    if (tt) {
+      setOrig(tt, "backgroundColor", col.tooltipBg, "rgba(10,32,24,.94)");
+      setOrig(tt, "titleColor", col.tooltipTitle, "#d8ffe9");
+      setOrig(tt, "bodyColor", col.tooltipBody, "#e8f7ef");
+    }
+    try { c.update("none"); } catch (e) { }
+  }
+
+  function themeCharts() {
+    if (!window.Chart) return;
+    const col = chartColors();
+    Chart.defaults.color = col.text;
+    Chart.defaults.borderColor = col.border;
+    if (Chart.defaults.plugins && Chart.defaults.plugins.legend && Chart.defaults.plugins.legend.labels) {
+      Chart.defaults.plugins.legend.labels.color = col.legend;
+    }
+    if (typeof CHARTS !== "undefined" && CHARTS) {
+      Object.values(CHARTS).forEach(styleChart);
+    }
+  }
+
+  function initTheme() {
+    const initial = document.documentElement.getAttribute("data-theme") || storedTheme();
+    applyTheme(initial, false);
+    const btn = $("#btnTheme");
+    if (btn) btn.addEventListener("click", () => applyTheme(Theme.current === "dark" ? "light" : "dark", true));
+    try {
+      window.matchMedia("(prefers-color-scheme: dark)").addEventListener("change", e => {
+        let saved = null;
+        try { saved = localStorage.getItem(LS_THEME); } catch (err) { }
+        if (!saved) applyTheme(e.matches ? "dark" : "light", false);
+      });
+    } catch (e) { }
+  }
+
+  /* ==========================================================================
+     2. BAHASA
+     ========================================================================== */
+  const EN = {
+    /* ---- intro ---- */
+    "TU 0 / 972 °C·hari": "TU 0 / 972 °C·day",
+    "PBL MSP 2026 · Model Simulasi Pertanian · Kab. Magelang": "PBL MSP 2026 · Agricultural Simulation Model · Magelang Regency",
+    "Menanam Buncis di Bawah": "Growing Beans Under",
+    "Langit yang Berubah": "a Changing Sky",
+    "Satu benih, lima fase pertumbuhan, lima proyeksi iklim. Saksikan siklusnya, lalu kendalikan sendiri iklimnya.": "One seed, five growth phases, five climate projections. Watch the cycle unfold, then take control of the climate yourself.",
+    "Σ 972 °C·hari": "Σ 972 °C·day",
+    "5 fase fenologi": "5 phenological phases",
+    "5 proyeksi monsunal": "5 monsoon projections",
+    "Fase 1 · Perkecambahan": "Phase 1 · Germination",
+    "Masuk ke Dashboard Simulasi →": "Enter the Simulation Dashboard →",
+    "Animasi prosedural: benih → vegetatif → bunga → polong → panen · gerakkan kursor untuk paralaks": "Procedural animation: seed → vegetative → flower → pod → harvest · move the cursor for parallax",
+    "lewati intro ›": "skip intro ›",
+
+    /* ---- header & nav ---- */
+    "Buncis": "Beans",
+    "Simulator Iklim": "Climate Simulator",
+    "Port presisi": "Precision port of",
+    "· Magelang 450 mdpl · forecast Open-Meteo": "· Magelang 450 m asl · Open-Meteo forecast",
+    "Showcase · PBL MSP 2026": "Showcase · PBL MSP 2026",
+    "Tur Booth": "Booth Tour",
+    "Layar Penuh": "Fullscreen",
+    "Intro": "Intro",
+    "Dashboard & Grafik": "Dashboard & Charts",
+    "Animasi Tanam": "Planting Animation",
+    "Sensitivitas per HST": "Sensitivity by DAP",
+    "Lab Skenario": "Scenario Lab",
+    "Kalibrasi & Validasi": "Calibration & Validation",
+    "Kelayakan Tanam": "Planting Suitability",
+    "Penyelamatan Panen": "Harvest Rescue",
+    "Tabel & Ekspor": "Tables & Export",
+    "Rumus & Asumsi": "Formulas & Assumptions",
+
+    /* ---- sidebar ---- */
+    "Panel Simulasi": "Simulation Panel",
+    "Sumber Data Cuaca": "Weather Data Source",
+    "Dataset bawaan atau unggahan Anda": "Built-in dataset or your own upload",
+    "107 hari cuaca terkalibrasi": "107 days of calibrated weather",
+    "Unggah data sendiri": "Upload your own data",
+    "Pilih file cuaca": "Choose weather file",
+    "Klik untuk menjelajah": "Click to browse",
+    "Waktu & Skenario": "Time & Scenario",
+    "Tentukan musim dan tekanan iklim": "Set the season and climate stress",
+    "Tanggal tanam": "Planting date",
+    "Skenario cepat": "Quick scenarios",
+    "Jalankan Simulasi": "Run Simulation",
+    "Parameter Model": "Model Parameters",
+    "Kalibrasi lanjutan & validasi": "Advanced calibration & validation",
+    "Reset ke kalibrasi Magelang": "Reset to Magelang calibration",
+    "Kustom lengkap · Lab Skenario": "Full custom · Scenario Lab",
+
+    /* ---- welcome ---- */
+    "Selamat datang di booth kami": "Welcome to our booth",
+    "Ubah iklimnya.": "Change the climate.",
+    "Lihat panennya berubah.": "Watch the harvest respond.",
+    "Simulator proses-based ini menghitung pertumbuhan buncis hari demi hari dari cuaca asli Magelang. Pilih skenario, geser parameter, lalu lihat panen dan kebutuhan air berubah secara langsung.": "This process-based simulator computes bean growth day by day from real Magelang weather. Pick a scenario, adjust parameters, and watch yield and water demand respond instantly.",
+    "Ikuti Tur Booth": "Take the Booth Tour",
+    "Skenario ekstrem 2080s": "2080s extreme scenario",
+    "Ringkasan langsung": "Live summary",
+    "M0 · Historis": "M0 · Historical",
+    "Perkiraan panen": "Estimated harvest",
+    "53 HST": "53 DAP",
+    "Produktivitas": "Productivity",
+    "Selisih vs rata-rata BPS 7 t/ha": "Gap vs BPS average of 7 t/ha",
+    "Angka mengikuti skenario aktif dan akan berubah saat Anda bereksperimen.": "Values follow the active scenario and update as you experiment.",
+
+    /* ---- dashboard ---- */
+    "Ringkasan musim": "Season summary",
+    "Kinerja skenario aktif": "Active scenario performance",
+    "Dinamika harian": "Daily dynamics",
+    "Empat organ, luas daun, neraca air, dan evapotranspirasi sepanjang musim.": "Four organs, leaf area, water balance, and evapotranspiration across the season.",
+    "Biomassa 4 organ": "Biomass of 4 organs",
+    "g BK/m²": "g DM/m²",
+    "Indeks luas daun (LAI)": "Leaf area index (LAI)",
+    "Kadar air tanah": "Soil water content",
+    "m³/m³ · garis KL & TLP": "m³/m³ · FC & PWP lines",
+    "Evapotranspirasi": "Evapotranspiration",
+    "mm/hari": "mm/day",
+    "Produktivitas kumulatif": "Cumulative productivity",
+    "Lintasan panen polong segar, polong kering, dan biomassa total per HST.": "Fresh pod, dry pod, and total biomass trajectories by DAP.",
+    "Polong segar vs polong kering": "Fresh vs dry pods",
+    "Lintasan biomassa tiap organ & total": "Biomass trajectory by organ & total",
+
+    /* ---- growth ---- */
+    "Timelapse benih → buncis": "Timelapse: seed → bean",
+    "Lingkungan hujan, panas, dan kelembapan tanah mengikuti skenario aktif serta tanggal tanam.": "Rain, heat, and soil moisture follow the active scenario and planting date.",
+    "Jeda": "Pause",
+    "Ulang": "Restart",
+    "HST 1": "DAP 1",
+
+    /* ---- sensitivity ---- */
+    "Respons harian per horizon proyeksi": "Daily response by projection horizon",
+    "Kurva respons harian produksi polong segar dan LAI kanopi terhadap lima horizon change-factor monsunal (M0–M4).": "Daily response curves of fresh pod production and canopy LAI across five monsoon change-factor horizons (M0–M4).",
+    "5 skenario monsunal": "5 monsoon scenarios",
+    "Lintasan polong segar": "Fresh pod trajectory",
+    "Lintasan LAI kanopi": "Canopy LAI trajectory",
+    "Perbandingan akhir 5 proyeksi": "Final comparison of 5 projections",
+    "Produksi polong segar tiap horizon proyeksi; garis putus-putus adalah acuan BPS 7,00 ton/ha.": "Fresh pod production at each projection horizon; the dashed line is the BPS reference of 7.00 t/ha.",
+
+    /* ---- lab ---- */
+    "Proyeksi iklim · G × E × M": "Climate projection · G × E × M",
+    "Laboratorium skenario": "Scenario laboratory",
+    "M0 · Base": "M0 · Baseline",
+    "Panel kendali skenario": "Scenario control panel",
+    "Geser iklim, musim tanam, dan air — angka serta grafik langsung ikut berubah.": "Adjust climate, growing season, and water — numbers and charts update instantly.",
+    "Reset": "Reset",
+    "Acak": "Randomize",
+    "Ekspor CSV": "Export CSV",
+    "Tangga proyeksi monsunal": "Monsoon projection ladder",
+    "Lima horizon M0–M4: suhu naik asimetris, hujan berubah, CO₂ meningkat.": "Five M0–M4 horizons: asymmetric warming, shifting rainfall, rising CO₂.",
+    "Hasil & umur panen per horizon": "Yield & harvest age by horizon",
+    "Skenario aktif vs baseline M0": "Active scenario vs M0 baseline",
+    "Faktorial CO₂ × suhu (16 sel)": "CO₂ × temperature factorial (16 cells)",
+    "Hasil polong (ton/ha) pada tiap kombinasi CO₂ dan suhu. Klik sel untuk memuatnya.": "Pod yield (t/ha) for each CO₂ and temperature combination. Click a cell to load it.",
+    "klik sel → muat": "click a cell → load",
+    "Manajemen G × E × M": "G × E × M management",
+    "Tiga tanggal tanam × tiga protokol air. Hijau = sel terbaik.": "Three planting dates × three water protocols. Green = best cell.",
+    "% vs acuan": "% vs reference",
+
+    /* ---- calibration ---- */
+    "Uji model · data BPS Magelang": "Model test · BPS Magelang data",
+    "Kalibrasi & validasi": "Calibration & validation",
+    "8 tahun normal · LOO 8 th · uji 2024": "8 normal years · 8-yr LOO · 2024 test",
+    "Kalibrasi · 8 tahun normal": "Calibration · 8 normal years",
+    "Model belajar dari 8 tahun normal": "The model learns from 8 normal years",
+    "Model mencocokkan satu parameter (RUE) dengan hasil BPS 2014–2019 dan 2021–2022. Tujuannya menekan RMSE, bukan mengejar R². Tahun 2020 (pandemi) dan 2023 (anomali data) dipisah karena tidak mewakili musim normal.": "The model fits a single parameter (RUE) to BPS yields for 2014–2019 and 2021–2022. The goal is to minimise RMSE, not to chase R². 2020 (pandemic) and 2023 (data anomaly) are set aside because they do not represent normal seasons.",
+    "Validasi · uji silang 8 tahun + 2024": "Validation · 8-year cross-test + 2024",
+    "Diuji pada tahun yang belum dilihat model": "Tested on years the model has never seen",
+    "Tiap tahun dikeluarkan bergiliran (LOO), lalu 2024 diuji sebagai tahun hasil tinggi. Cuaca 2024 sudah teramati, jadi ini": "Each year is left out in turn (LOO), then 2024 is tested as a high-yield year. 2024 weather is already observed, so this is a",
+    "— bukan ramalan. Model meremehkan 2024 sebesar 17,8%. R² 2024 dibaca dari uji multi-tahun (LOO 0,680; forward 0,343), karena satu titik tidak bisa menghitung R².": "— not a forecast. The model underestimates 2024 by 17.8%. The 2024 R² is read from the multi-year tests (LOO 0.680; forward 0.343), because a single point cannot yield an R².",
+    "Akurasi kalibrasi": "Calibration accuracy",
+    "Makin kecil RMSE, MAE, dan galat, makin dekat model ke data BPS. Nilai d dan R² mendekati 1 berarti cocok.": "Smaller RMSE, MAE, and error mean the model is closer to BPS data. Values of d and R² near 1 indicate a good fit.",
+    "pakai parameter panel": "use panel parameters",
+    "Hitung ulang": "Recalculate",
+    "Ketidakpastian & uji varian": "Uncertainty & variant tests",
+    "untuk penyuluh · LOO-CV": "for extension workers · LOO-CV",
+    "Seberapa stabil daya duga model?": "How stable is the model's predictive power?",
+    "Semua angka out-of-sample (LOO-CV). Kovariat tambahan diuji, tidak langsung dipakai.": "All figures are out-of-sample (LOO-CV). Extra covariates are tested, not adopted automatically.",
+    "Validasi multi-tahun & pembanding": "Multi-year validation & benchmarks",
+    "Bukan hanya 2024": "Not just 2024",
+    "Model diuji dengan beberapa cara, lalu dibandingkan dengan cara tebak sederhana (klimatologi dan persistence).": "The model is tested in several ways, then compared with simple guessing methods (climatology and persistence).",
+    "Risiko iklim 30 tahun": "30-year climate risk",
+    "simulasi, bukan validasi": "simulation, not validation",
+    "Sebaran hasil pada 30 tahun cuaca": "Yield distribution over 30 years of weather",
+    "Gambaran rentang hasil yang mungkin, bukan bukti akurasi. Hanya 2011–2024 yang punya pembanding BPS.": "A picture of the plausible yield range, not proof of accuracy. Only 2011–2024 have BPS benchmarks.",
+    "Uji prakiraan tanpa cuaca tahun berjalan": "Forecast test without current-year weather",
+    "batas kejujuran model": "the model's honesty limit",
+    "Bisa dipakai sebelum musim dimulai?": "Can it be used before the season starts?",
+    "Parameter dan cuaca hanya dari masa lalu. Ini uji paling jujur untuk ramalan ex-ante.": "Parameters and weather come only from the past. This is the most honest test for an ex-ante forecast.",
+    "Terkaian vs teramati": "Predicted vs observed",
+    "Titik di garis 1:1 berarti terkaan sempurna. Grafik kanan membandingkan lintasan BPS dengan model.": "Points on the 1:1 line mean a perfect guess. The right chart compares BPS and model trajectories.",
+    "Plot garis 1:1": "1:1 line plot",
+    "kalibrasi ● · validasi ▲ · outlier ✕": "calibration ● · validation ▲ · outlier ✕",
+    "Lintasan tahunan 2011–2024": "Annual trajectory 2011–2024",
+    "Galat per tahun": "Error by year",
+    "Hijau < 20% (rendah), kuning 20–30% (sedang), merah > 30% (tinggi).": "Green < 20% (low), yellow 20–30% (moderate), red > 30% (high).",
+    "Tabel data per tahun": "Data table by year",
+    "BPS · simulasi · residu · galat": "BPS · simulation · residual · error",
+    "Angka mentah kalibrasi & validasi": "Raw calibration & validation numbers",
+    "Baris 2024 ditandai hijau; outlier 2020 & 2023 ditandai merah.": "The 2024 row is highlighted green; 2020 & 2023 outliers are highlighted red.",
+    "sumber: BPS Kab. Magelang": "source: BPS Magelang Regency",
+    "Metode & sumber data": "Methods & data sources",
+    "untuk yang ingin menelusuri": "for those who want to dig deeper",
+    "Bagaimana angkanya diperoleh": "How the numbers were obtained",
+    "Parameter, pembagian tahun, dan sumber data.": "Parameters, year split, and data sources.",
+
+    /* ---- planting suitability ---- */
+    "Kelayakan tanam live": "Live planting suitability",
+    "Unduh forecast 7 hari Open-Meteo untuk lokasi mana pun, lalu lihat skor tanam dan proyeksi panen.": "Download a 7-day Open-Meteo forecast for any location, then see the planting score and harvest projection.",
+    "Open-Meteo · tanpa API key": "Open-Meteo · no API key",
+    "Lokasi lahan buncis Anda": "Your bean field location",
+    "Cari": "Search",
+    "Lintang": "Latitude",
+    "Bujur": "Longitude",
+    "Luas lahan (ha)": "Field area (ha)",
+    "Produktivitas 2024 (t/ha)": "2024 productivity (t/ha)",
+    "Unduh Forecast": "Download Forecast",
+    "Sumber: Open-Meteo (api.open-meteo.com) · tanpa API key · data diunduh langsung ke browser Anda.": "Source: Open-Meteo (api.open-meteo.com) · no API key · data is downloaded directly to your browser.",
+    "Cuaca saat ini": "Current weather",
+    "SKOR /100": "SCORE /100",
+    "Kelayakan tanam minggu ini": "Planting suitability this week",
+    "Catatan agronomis": "Agronomic notes",
+    "Prakiraan 7 hari": "7-day forecast",
+    "Proyeksi panen bila tanam hari ini": "Harvest projection if planted today",
+    "Forecast 7 hari + klimatologi ERA5 lanjutan": "7-day forecast + extended ERA5 climatology",
+    "ASUMSI": "ASSUMPTION",
+    "Estimasi produksi = hasil polong segar model (ton/ha) × luas lahan Anda. Pembanding: produktivitas Anda tahun 2024 × luas yang sama. Hari ke-8 dst. memakai klimatologi ERA5-Land Magelang sebagai lanjutan musim [ASUMSI].": "Estimated production = model fresh pod yield (t/ha) × your field area. Benchmark: your 2024 productivity × the same area. Day 8 onward uses Magelang ERA5-Land climatology to extend the season [ASSUMPTION].",
+    "Tabel forecast & skor harian": "Forecast & daily score table",
+    "Rincian variabel cuaca dan skor kelayakan tiap hari.": "Details of weather variables and the suitability score for each day.",
+    "Ringkasan 5 proyeksi monsunal": "Summary of 5 monsoon projections",
+    "Bandingkan hasil, kebutuhan air, cekaman panas, dan perubahan produksi antar horizon proyeksi.": "Compare yield, water demand, heat stress, and production change across projection horizons.",
+    "Hasil harian": "Daily results",
+
+    /* ---- rescue ---- */
+    "Modul adaptasi": "Adaptation module",
+    "Mode penyelamatan panen": "Harvest rescue mode",
+    "Bandingkan": "Compare",
+    "praktik petani saat ini": "current farmer practice",
+    "dengan": "with",
+    "paket adaptasi pilihan Anda": "your chosen adaptation package",
+    ": mulsa jerami, pupuk P mengikuti umur tanaman, dan irigasi di fase kritis berbunga.": ": straw mulch, P fertiliser timed to plant age, and irrigation at the critical flowering stage.",
+    "Praktik petani": "Farmer practice",
+    "Paket penyuluh SLI": "SLI extension package",
+    "Skenario iklim musim ini": "This season's climate scenario",
+    "📚 Klimatologi 2024": "📚 2024 climatology",
+    "🛰 Forecast live": "🛰 Live forecast",
+    "↻ Perbarui": "↻ Refresh",
+    "Normal": "Normal",
+    "Kemarau +3 °C · −40%": "Drought +3 °C · −40%",
+    "Anomali suhu": "Temperature anomaly",
+    "Faktor curah hujan": "Rainfall factor",
+    "Jejak keputusan paket Anda": "Your package decision trail",
+    "✨ Saran otomatis dari cuaca minggu ini": "✨ Automatic advice from this week's weather",
+    "Terapkan saran": "Apply advice",
+    "Baseline konvensional: mulsa bekas 1,5 th + P 58 kg kaku 21 HST + tanpa irigasi/PHT": "Conventional baseline: 1.5-year-old mulch + fixed 58 kg P at 21 DAP + no irrigation/IPM",
+    ". Semua angka dihitung ulang seketika.": ". All numbers recalculate instantly.",
+    "Tiga tuas perawatan": "Three management levers",
+    "Nyalakan tuas dan bandingkan hasilnya secara langsung dengan praktik konvensional.": "Turn the levers on and compare results directly with conventional practice.",
+    "Mulsa jerami + guludan kontur": "Straw mulch + contour ridges",
+    "Limpasan 35% →": "Runoff 35% →",
+    ", evaporasi tanah lebih lambat (U 12 → 7,5 mm), suhu mikro −0,4 °C, P tercuci 19,5% → 1,5%": ", slower soil evaporation (U 12 → 7.5 mm), microclimate −0.4 °C, P leaching 19.5% → 1.5%",
+    "Pupuk P tepat jam biologis": "P fertiliser at the right biological time",
+    "Dosis P₂O₅:": "P₂O₅ dose:",
+    "Kaku 21 HST": "Fixed 21 DAP",
+    "kalender petani": "farmer calendar",
+    "Kaku 14 HST": "Fixed 14 DAP",
+    "kalender": "calendar",
+    "Sinkron jam biologis": "Biological-time sync",
+    "TU = 76 °C·hari": "TU = 76 °C·day",
+    "Optimum kuadratik": "Quadratic optimum",
+    "97,9 kg/ha": "97.9 kg/ha",
+    ". Jadwal sinkron menunggu tanaman masuk fase 2 — bukan tanggal kalender yang kaku saat musim bergeser.": ". The synchronised schedule waits until the plant enters phase 2 — not a rigid calendar date when the season shifts.",
+    "Irigasi kritis berbunga": "Critical flowering irrigation",
+    "Tetes": "Drip",
+    "6,5 mm/hari": "6.5 mm/day",
+    "hanya fase 3–4 (bunga–polong) saat air tanah < 45% tersedia": "only in phases 3–4 (flower–pod) when soil water is < 45% available",
+    ". Hemat air, tepat sasaran.": ". Water-saving and targeted.",
+    "PHT hayati": "Biological IPM",
+    "bonus": "bonus",
+    "Pengendalian hama terpadu menekan tekanan OPT saat panas & hujan ekstrem": "Integrated pest management reduces pest pressure under heat & extreme rain",
+    "Akumulasi polong segar": "Cumulative fresh pods",
+    "ton/ha · konvensional vs paket Anda": "t/ha · conventional vs your package",
+    "WDF harian & irigasi presisi": "Daily WDF & precision irrigation",
+    "garis = WDF · batang = mm": "line = WDF · bars = mm",
+    "Ekonomi usahatani": "Farm economics",
+    "Pendapatan bersih, risiko, dan proyeksi skala kabupaten.": "Net income, risk, and district-scale projection.",
+    "Harga Rp/kg": "Price Rp/kg",
+    "Sistem": "System",
+    "Monokultur": "Monoculture",
+    "Tumpangsari": "Intercropping",
+    "Luas": "Area",
+    "Biaya & ambang jatuh diskalakan dari usaha tani contoh 782 m²": "Costs & failure threshold are scaled from a 782 m² sample farm",
+    ". Risiko = peluang pendapatan bersih < ambang dari 500 simulasi Monte Carlo (galat hasil ±18% konv / ±12% paket; seed 450)": ". Risk = probability that net income < threshold from 500 Monte Carlo runs (yield error ±18% conv / ±12% package; seed 450)",
+    "Peringkat kombinasi perawatan": "Management combination ranking",
+    "16 kombinasi tuas diurutkan dari pendapatan bersih pada iklim aktif.": "16 lever combinations ranked by net income under the active climate.",
+    "Klik": "Click",
+    "Terapkan": "Apply",
+    "untuk memindahkan kombinasi ke tuas di atas.": "to load the combination into the levers above.",
+
+    /* ---- formula tab ---- */
+    "Daftar parameter & rujukan": "Parameter list & references",
+    "transparansi model": "model transparency",
+    "Setiap nilai default diberi tag sumber: pustaka, konversi, kalibrasi, atau asumsi.": "Each default value is tagged by source: literature, conversion, calibration, or assumption.",
+    "Algoritma & rumus inti": "Core algorithms & formulas",
+    "Urutan tahap mengikuti mesin simulasi.": "Stage order follows the simulation engine.",
+    "Modul kelayakan tanam": "Planting suitability module",
+    "forecast · skor harian": "forecast · daily score",
+    "Forecast Open-Meteo, skor harian, dan aturan saran otomatis.": "Open-Meteo forecast, daily score, and automatic advice rules.",
+    "Penegasan asumsi model": "Model assumption notes",
+    "baca sebelum menafsirkan": "read before interpreting",
+    "Batasan yang perlu dibaca sebelum menafsirkan hasil simulasi.": "Limitations to read before interpreting simulation results.",
+    "Modul penyelamatan panen": "Harvest rescue module",
+    "tuas · ekonomi · Monte Carlo": "levers · economics · Monte Carlo",
+    "Tuas adaptasi, ekonomi, dan simulasi risiko Monte Carlo.": "Adaptation levers, economics, and Monte Carlo risk simulation.",
+    "adaptasi": "adaptation",
+
+    /* ---- footer & tour ---- */
+    "Buncis & Langit yang Berubah": "Beans & the Changing Sky",
+    "PBL MSP 2026 · Kelompok 1 · Paralel 1 MSP · Model Simulasi Pertanian · Kabupaten Magelang.": "PBL MSP 2026 · Group 1 · MSP Parallel 1 · Agricultural Simulation Model · Magelang Regency.",
+    "Simulator proses-based + modul penyelamatan panen interaktif, siap dicoba langsung di booth.": "A process-based simulator plus an interactive harvest-rescue module, ready to try at the booth.",
+    "Sumber & verifikasi": "Sources & verification",
+    "Paritas numerik mesin utama terhadap R terverifikasi (residu ~10⁻¹⁴).": "Numerical parity of the main engine against R is verified (residual ~10⁻¹⁴).",
+    "Pintasan booth": "Booth shortcuts",
+    "langkah tur ·": "tour step ·",
+    "keluar tur · tab atas untuk berpindah modul ·": "exit tour · top tabs switch modules ·",
+    "▶ putar ulang intro": "▶ replay intro",
+    "Keluar ✕": "Exit ✕",
+    "← Kembali": "← Back",
+    "Lanjut →": "Next →",
+
+    /* ---- dynamic labels ---- */
+    "Umur panen": "Harvest age",
+    "Polong segar": "Fresh pods",
+    "Polong kering": "Dry pods",
+    "Kebutuhan / pakai air": "Water need / use",
+    "Cekaman air (WDF)": "Water stress (WDF)",
+    "Neraca model": "Model balance",
+    "hari sampai siap panen": "days until harvest-ready",
+    "1 = tanpa cekaman air": "1 = no water stress",
+    "✓ SEIMBANG": "✓ BALANCED",
+    "✗ PERLU CEK": "✗ CHECK NEEDED",
+    "Skenario aktif gagal dijalankan.": "The active scenario failed to run.",
+    "✓ tercapai": "✓ achieved",
+    "belum tercapai": "not yet achieved",
+    "Historis": "Historical",
+    "Historis 1984-2014": "Historical 1984-2014",
+    "Historis 1984–2014": "Historical 1984–2014",
+    "Selesai": "Done",
+    "Konvensional": "Conventional",
+    "Paket Anda": "Your package",
+    "Metrik": "Metric",
+    "Selisih": "Difference",
+    "Mulsa": "Mulch",
+    "Pupuk P": "P fertiliser",
+    "Irigasi": "Irrigation",
+    "Segar (t/ha)": "Fresh (t/ha)",
+    "Bersih (Rp)": "Net (Rp)",
+    "Risiko": "Risk",
+    "Δ vs konv": "Δ vs conv",
+    "Bersih / Musim": "Net / Season",
+    "Risiko Jatuh (MC)": "Failure risk (MC)",
+    "WDF Bunga–Polong": "WDF flower–pod",
+    "Polong Segar": "Fresh pods",
+    "Umur Panen": "Harvest age",
+    "Produksi": "Production",
+    "Cerah": "Clear",
+    "Cerah berawan": "Partly cloudy",
+    "Berawan": "Cloudy",
+    "Mendung": "Overcast",
+    "Kabut": "Fog",
+    "Gerimis": "Drizzle",
+    "Hujan": "Rain",
+    "Salju": "Snow",
+    "Hujan shower": "Rain showers",
+    "Salju shower": "Snow showers",
+    "Badai petir": "Thunderstorm",
+    "Sangat Cocok": "Highly suitable",
+    "Cocok": "Suitable",
+    "Kurang Cocok": "Less suitable",
+    "Tidak Cocok": "Not suitable",
+    "Kustom lengkap": "Full custom",
+    "Ganti tema terang/gelap": "Toggle light/dark theme",
+    "Aktifkan tema terang": "Switch to light theme",
+    "Aktifkan tema gelap": "Switch to dark theme",
+    "Tur pemandu untuk pengunjung booth": "Guided tour for booth visitors",
+
+    /* ---- chart labels ---- */
+    "Daun": "Leaf",
+    "Batang": "Stem",
+    "Akar": "Root",
+    "Polong": "Pod",
+    "Total Biomassa": "Total biomass",
+    "Polong Segar (KA 90%)": "Fresh pods (90% WC)",
+    "Polong Kering": "Dry pods",
+    "Acuan BPS 7,00 t/ha": "BPS reference 7.00 t/ha",
+    "Irigasi paket (mm)": "Package irrigation (mm)",
+    "WDF konv": "WDF conventional",
+    "WDF paket": "WDF package",
+    "Hari Setelah Tanam (HST)": "Days After Planting (DAP)",
+    "Polong Segar (ton/ha)": "Fresh pods (t/ha)",
+    "Polong Kering (ton BK/ha)": "Dry pods (t DM/ha)",
+    "ton BK/ha": "t DM/ha",
+    "Irigasi (mm)": "Irrigation (mm)",
+    "Hasil polong segar (ton/ha)": "Fresh pod yield (t/ha)",
+    "Horizon proyeksi": "Projection horizon",
+    "Umur panen (HST)": "Harvest age (DAP)",
+    "Hasil segar (t/ha)": "Fresh yield (t/ha)",
+    "LAI (m²/m²)": "LAI (m²/m²)",
+    "WDF (cekaman air)": "WDF (water stress)",
+    "LAI aktif": "Active LAI",
+    "LAI baseline M0": "M0 baseline LAI",
+    "WDF aktif": "Active WDF",
+    "Produktivitas BPS teramati (t/ha)": "Observed BPS productivity (t/ha)",
+    "Hasil tersimulasi terkalibrasi (t/ha)": "Calibrated simulated yield (t/ha)",
+    "Garis 1:1": "1:1 line",
+    "Produktivitas (t/ha)": "Productivity (t/ha)",
+    "BPS teramati": "Observed BPS",
+    "Model terkalibrasi (hasil tersimulasi)": "Calibrated model (simulated yield)",
+    "Model mentah (default)": "Raw model (default)",
+    "Galat mutlak |M-O|/O (%)": "Absolute error |M−O|/O (%)",
+    "Galat (%)": "Error (%)",
+    "Hasil tersimulasi (t/ha)": "Simulated yield (t/ha)",
+    "Tahun cuaca": "Weather year",
+    "Simulasi terkalibrasi": "Calibrated simulation",
+    "Outlier BPS 2020 & 2023": "BPS outliers 2020 & 2023",
+    "Median simulasi": "Simulation median",
+    "Suhu (°C)": "Temperature (°C)",
+    "Tanggal": "Date",
+    "Curah hujan (mm)": "Rainfall (mm)",
+    "T maks (°C)": "T max (°C)",
+    "T min (°C)": "T min (°C)",
+    "T rerata (°C)": "T mean (°C)",
+    "Hasil segar": "Fresh yield",
+
+    /* ---- growth timelapse ---- */
+    "Perkecambahan": "Germination",
+    "Vegetatif aktif": "Active vegetative",
+    "Pembungaan": "Flowering",
+    "Pengisian polong": "Pod filling",
+    "Pemasakan": "Maturation",
+    "Suhu": "Temperature",
+    "Curah hujan": "Rainfall",
+    "Fase": "Phase",
+    "Lapisan olah tanah (0–20 cm)": "Topsoil (0–20 cm)",
+    "Zona perakaran · Zr = 30 cm (konstan)": "Root zone · Zr = 30 cm (constant)",
+    "lapisan olah tanah · 0–20 cm": "topsoil · 0–20 cm",
+    "ZONA PERAKARAN · Zr = 30 cm (konstan)": "ROOT ZONE · Zr = 30 cm (constant)",
+    "⏸ Jeda": "⏸ Pause",
+    "▶ Putar": "▶ Play",
+    "Kapasitas lapang (KL = 0,38 m³/m³)": "Field capacity (FC = 0.38 m³/m³)",
+    "Titik layu permanen (TLP = 0,15 m³/m³)": "Permanent wilting point (PWP = 0.15 m³/m³)",
+    "Hujan (curah harian CH)": "Rain (daily rainfall CH)",
+    "Panas / terik (suhu udara)": "Heat / bright sun (air temperature)",
+    "Perkolasi (air lolos ke lapisan bawah)": "Percolation (water to lower layer)",
+    "Belum ada hasil simulasi — jalankan simulasi dulu di panel kiri.": "No simulation results yet — run a simulation from the left panel first.",
+
+    /* ---- lab controls ---- */
+    "Kenaikan suhu maksimum harian": "Increase in daily maximum temperature",
+    "Tmin naik lebih cepat (asimetri diurnal)": "Tmin rises faster (diurnal asymmetry)",
+    "Hujan DJF": "DJF rainfall",
+    "Hujan JJA": "JJA rainfall",
+    "Nov–Feb: musim tanam basah": "Nov–Feb: wet growing season",
+    "Mei–Agu: musim tanam kering": "May–Aug: dry growing season",
+    "Memacu fotosintesis, menurunkan transpirasi": "Boosts photosynthesis, lowers transpiration",
+    "Efektivitas CO₂": "CO₂ effectiveness",
+    "0 = tanpa pupuk CO₂; 1 = respons penuh": "0 = no CO₂ fertilisation; 1 = full response",
+    "Musim tanam": "Growing season",
+    "MH · 1 Maret": "MH · 1 March",
+    "DJF · 15 November": "DJF · 15 November",
+    "Jendela tanam monsunal": "Monsoon planting window",
+    "Geser tanam": "Planting shift",
+    "SSD−15 / SSD / SSD+15": "SSD−15 / SSD / SSD+15",
+    "Protokol air": "Water protocol",
+    "Tadah hujan": "Rainfed",
+    "Irigasi terjadwal": "Scheduled irrigation",
+    "Irigasi fase kritis": "Critical-phase irrigation",
+    "Tadah hujan / irigasi suplementer": "Rainfed / supplemental irrigation",
+    "Tahun baseline historis": "Historical baseline year",
+    "Cekaman panas": "Heat stress",
+    "Pangkas polong bila Tmax > 30 °C saat bunga–polong": "Reduce pods when Tmax > 30 °C during flower–pod",
+    "Aktif": "On",
+    "Nonaktif": "Off",
+    "kurangi": "decrease",
+    "tambah": "increase",
+    "Kustom": "Custom",
+
+    /* ---- lab KPI & tables ---- */
+    "Hari ke antesis": "Days to anthesis",
+    "awal Fase-3 (bunga)": "start of Phase 3 (flowering)",
+    "Masak fisiologis": "Physiological maturity",
+    "ΣTU = 972 °C·hari": "ΣTU = 972 °C·day",
+    "Bobot polong": "Pod weight",
+    "bobot kering saat matang": "dry weight at maturity",
+    "Biomassa atas tanah": "Above-ground biomass",
+    "daun + batang + polong": "leaf + stem + pod",
+    "LAI maksimum": "Maximum LAI",
+    "puncak indeks luas daun": "peak leaf area index",
+    "Hasil polong segar": "Fresh pod yield",
+    "gagal": "failed",
+    "TERBAIK": "BEST",
+
+    /* ---- calibration KPI ---- */
+    "rata-rata meleset · makin kecil makin baik": "average miss · smaller is better",
+    "daya duga jujur pada tahun baru": "honest predictive power on new years",
+    "rata-rata selisih, tanpa arah": "mean difference, directionless",
+    "bias · positif = cenderung terlalu tinggi": "bias · positive = tends to overestimate",
+    "galat relatif terhadap hasil rata-rata": "relative error against mean yield",
+    "Galat rata-rata": "Mean error",
+    "rata-rata persentase meleset": "mean percentage miss",
+    "Indeks d Willmott": "Willmott's d index",
+    "0–1 · makin dekat 1 makin cocok": "0–1 · closer to 1 is better",
+    "R² in-sample": "R² in-sample",
+    "kecocokan di data latih · bukan daya duga": "fit on training data · not predictive power",
+    "NSE in-sample": "NSE in-sample",
+    ">0 = lebih baik dari tebak rata-rata": ">0 = better than guessing the mean",
+    "rata-rata galat kuadrat (t/ha)²": "mean squared error (t/ha)²",
+
+    /* ---- validation & analysis ---- */
+    "Uji tambahan": "Extra test",
+    "Tahun hasil tinggi": "High-yield year",
+    "Terkaian model": "Model estimate",
+    "ton/ha · proses terkalibrasi": "t/ha · calibrated process",
+    "64.004 kuintal / 914 ha": "64,004 quintals / 914 ha",
+    "Galat validasi": "Validation error",
+    "di bawah ambang 20% (rendah)": "below the 20% threshold (low)",
+    "di atas ambang 20%": "above the 20% threshold",
+    "skema multi-tahun yang mencakup 2024": "multi-year scheme that includes 2024",
+    "Interval prediksi 95% tahun normal": "95% prediction interval for normal years",
+    "Interval konservatif": "Conservative interval",
+    "Hindcast, bukan ramalan": "Hindcast, not a forecast",
+    "R² 2024": "2024 R²",
+    "dibaca dari uji multi-tahun": "read from the multi-year tests",
+    "LOO tetap validasi utama": "LOO remains the primary validation",
+    "Validasi multi-tahun": "Multi-year validation",
+    "semua out-of-sample": "all out-of-sample",
+    "Skill vs baseline": "Skill vs baseline",
+    "RMSE vs model": "RMSE vs model",
+    "Pembanding": "Benchmark",
+    "Baseline": "Baseline",
+    "Skema": "Scheme",
+    "Varian": "Variant",
+    "Status": "Status",
+    "Tahun": "Year",
+    "Galat %": "Error %",
+    "Error %": "Error %",
+    "Prakiraan t/ha": "Forecast t/ha",
+    "n latih": "n train",
+    "n tahun iklim": "n climate years",
+    "Galat level": "Level error",
+    "RMSE prakiraan": "Forecast RMSE",
+    "Arah bias": "Bias direction",
+    "Daya duga": "Predictive power",
+    "R² prakiraan": "Forecast R²",
+    "Hindcast vs prakiraan": "Hindcast vs forecast",
+    "RMSE LOO (cuaca teramati) → prakiraan (klimatologi)": "RMSE LOO (observed weather) → forecast (climatology)",
+    "Rincian per tahun uji": "Details by test year",
+    "parameter & iklim hanya dari masa lalu": "parameters & climate from the past only",
+    "Ketidakpastian": "Uncertainty",
+    "Interval prediksi 95%": "95% prediction interval",
+    "belum tersedia": "not yet available",
+    "Sensitivitas": "Sensitivity",
+    "Tanpa satu tahun": "Without one year",
+    "Validasi maju": "Forward validation",
+    "Parameter out-of-sample": "Out-of-sample parameters",
+    "Level": "Level",
+    "Rentang wajar": "Plausible range",
+    "Median simulasi 30 tahun": "30-year simulation median",
+    "Minimum – maksimum": "Minimum – maximum",
+    "Rerata BPS 8 tahun normal": "BPS average of 8 normal years",
+    "Simulasi 30 tahun belum tersedia (butuh weather_history.js 1996–2025).": "30-year simulation not yet available (requires weather_history.js 1996–2025).",
+    "Statistik risiko tidak tersedia.": "Risk statistics are not available.",
+    "Uji prakiraan belum tersedia.": "Forecast test not yet available.",
+    "Model dipakai": "Model used",
+    "Lebih buruk": "Worse",
+    "Lebih baik · tidak diadopsi": "Better · not adopted",
+    "Lebih baik": "Better",
+    "Setara": "Equivalent",
+    "Baca apa adanya": "Read it as it is",
+    "Kesimpulan uji": "Test conclusion",
+    "Kesimpulan": "Conclusion",
+    "Simulasi, bukan validasi BPS": "Simulation, not BPS validation",
+    "80% tahun simulasi berada di rentang ini": "80% of simulated years fall in this range",
+    "8 lipatan · 1 tahun keluar": "8 folds · 1 year out",
+    "latih sebelum t · 6 tahun uji": "train before t · 6 test years",
+
+    /* ---- rescue meta & table ---- */
+    "🌱 Pupuk masuk:": "🌱 Fertiliser applied:",
+    "⏱ Faktor sinkron:": "⏱ Sync factor:",
+    "💧 Irigasi:": "💧 Irrigation:",
+    "🌊 Limpasan:": "🌊 Runoff:",
+    "🧪 P tercuci:": "🧪 P leached:",
+    "Produksi polong segar (kg)": "Fresh pod production (kg)",
+    "Pendapatan kotor": "Gross revenue",
+    "Biaya dasar": "Base cost",
+    "Biaya adaptasi (mulsa+P+irigasi)": "Adaptation cost (mulch+P+irrigation)",
+    "Pendapatan bersih": "Net revenue",
+    "Risiko jatuh < ambang (MC 500)": "Failure risk < threshold (MC 500)",
+    "Skenario buruk (persentil-5)": "Bad scenario (5th percentile)",
+    "jerami": "straw",
+    "bekas": "used",
+    "sinkron TU": "TU-synced",
+    "kaku 21": "fixed 21",
+    "monokultur": "monoculture",
+    "tumpangsari": "intercropping",
+
+    /* ---- forecast & table headers ---- */
+    "Umur panen proyeksi": "Projected harvest age",
+    "Polong segar proyeksi": "Projected fresh pods",
+    "model + forecast Open-Meteo": "model + Open-Meteo forecast",
+    "Estimasi produksi Anda": "Your estimated production",
+    "vs capaian 2024 Anda": "vs your 2024 result",
+    "Cuaca": "Weather",
+    "Tmaks": "Tmax",
+    "Tmin": "Tmin",
+    "CH_mm": "Rain_mm",
+    "Prob_%": "Prob_%",
+    "RH_%": "RH_%",
+    "Angin_km/j": "Wind_km/h",
+    "SSRD_MJ": "SSRD_MJ",
+    "ET0_mm": "ET0_mm",
+    "Skor": "Score",
+    "Kategori": "Category",
+    "Tidak ditemukan.": "Not found.",
+    "mencari…": "searching…",
+
+    /* ---- toasts & status ---- */
+    "Mengunduh…": "Downloading…",
+    "Lab dikembalikan ke M0 historis": "Lab reset to historical M0",
+    "Skenario acak dimuat": "Random scenario loaded",
+    "Kombinasi peringkat diterapkan ke tuas perawatan": "Ranked combination applied to the management levers",
+    "Tuas kembali ke praktik petani saat ini": "Levers reset to current farmer practice",
+    "Paket penyuluh SLI: mulsa jerami + P sinkron TU + irigasi kritis + PHT": "SLI extension package: straw mulch + TU-synced P + critical irrigation + IPM",
+    "Parameter dikembalikan ke kalibrasi Magelang": "Parameters reset to the Magelang calibration",
+    "Kalibrasi memakai parameter panel aktif": "Calibration now uses the active panel parameters",
+    "Kalibrasi kembali ke parameter Magelang terkunci": "Calibration back to the locked Magelang parameters",
+    "Kalibrasi & validasi dihitung ulang": "Calibration & validation recalculated",
+    "Forecast 7 hari berhasil diunduh dari Open-Meteo": "7-day forecast downloaded from Open-Meteo",
+    "Forecast tidak tersedia; kembali ke klimatologi 2024.": "Forecast unavailable; back to 2024 climatology.",
+    "Modul penyelamatan belum punya hasil.": "The rescue module has no results yet.",
+    "Geolocation tidak tersedia di browser ini.": "Geolocation is not available in this browser.",
+    "Izin lokasi ditolak / tidak tersedia.": "Location permission denied / unavailable.",
+    "Skenario M4 (2080s · SSP5-8.5) aktif — KPI & grafik berubah seketika": "M4 scenario (2080s · SSP5-8.5) active — KPIs & charts update instantly",
+
+    /* ---- dashboard calibration strip ---- */
+    "Seberapa akurat model ini?": "How accurate is this model?",
+    "Akurat untuk membandingkan musim, belum untuk menebak panen tahun depan.": "Accurate for comparing seasons, not yet for guessing next season's harvest.",
+    "Diuji pada 8 tahun normal dan tahun hasil tinggi 2024 memakai data BPS Magelang.": "Tested on 8 normal years and the 2024 high-yield year using BPS Magelang data.",
+    "R² uji silang": "Cross-validated R²",
+    "Galat 2024": "2024 error",
+    "tahun hasil tinggi masih di bawah dugaan": "the high-yield year is still underestimated",
+    "0–1, makin dekat 1 makin cocok": "0–1, closer to 1 is better",
+    "Baik untuk skenario · bukan ramalan": "Good for scenarios · not a forecast",
+    "2020 & 2023 outlier · R² 2024 dibaca dari uji multi-tahun": "2020 & 2023 outliers · 2024 R² read from multi-year tests",
+    "Lihat uji model": "View model tests",
+
+    /* ---- sidebar & validation leftovers ---- */
+    "Lokasi & Waktu": "Location & Time",
+    "Lintang (°)": "Latitude (°)",
+    "Elevasi (mdpl)": "Elevation (m asl)",
+    "Model tetap stabil saat satu tahun dikeluarkan": "The model stays stable when one year is left out",
+    "RUE dipilih ulang tiap lipatan; tahun uji tidak pernah ikut menfit. Ini estimasi daya duga yang lebih jujur daripada satu tahun validasi.": "RUE is re-fitted in every fold; the test year never participates in fitting. This is a more honest estimate of predictive power than a single validation year.",
+
+    /* ---- sidebar parameter groups & labels ---- */
+    "Tinggi angin (m)": "Wind height (m)",
+    "Fisiologi Tanaman": "Plant physiology",
+    "Suhu dasar (°C)": "Base temperature (°C)",
+    "Km daun (hari⁻¹)": "Km leaf (day⁻¹)",
+    "Km batang": "Km stem",
+    "Km akar": "Km root",
+    "Km polong": "Km pod",
+    "Suhu ref. respirasi (°C)": "Respiration ref. temp. (°C)",
+    "KA polong": "Pod moisture",
+    "Kondisi Awal 1 HST": "Initial conditions 1 DAP",
+    "LAI awal": "Initial LAI",
+    "Batang (g/m²)": "Stem (g/m²)",
+    "Akar (g/m²)": "Root (g/m²)",
+    "Tanah & Air": "Soil & Water",
+    "KAT awal": "Initial soil water",
+    "Reset hujan (mm)": "Rain reset (mm)",
+    "Thermal Unit per Fase (°C·hari)": "Thermal Unit per Phase (°C·day)",
+    "Kc per Fase": "Kc per Phase",
+    "▸ Lokasi & Waktu": "▸ Location & Time",
+    "▸ Fisiologi Tanaman": "▸ Plant physiology",
+    "▸ Thermal Unit per Fase (°C·hari)": "▸ Thermal Unit per Phase (°C·day)",
+    "▸ Kondisi Awal 1 HST": "▸ Initial conditions 1 DAP",
+    "▸ Tanah & Air": "▸ Soil & Water",
+    "▸ Kc per Fase": "▸ Kc per Phase",
+
+    /* ---- lab management table & notes ---- */
+    "⚠ = di atas titik jenuh +2 °C": "⚠ = above saturation point +2 °C",
+    "SSD tadah hujan": "SSD rainfed",
+    "15 hari lebih awal": "15 days earlier",
+    "Tanggal tanam standar": "Standard planting date",
+    "15 hari lebih lambat": "15 days later",
+    "Acuan =": "Reference =",
+    "Tanam terlambat tanpa irigasi (SSD+15 RF) turun": "Late planting without irrigation (SSD+15 RF) drops",
+    "— jendela kering JJA memangkas pengisian polong.": "— the dry JJA window cuts pod filling.",
+    "Tanam lebih awal + irigasi (SSD−15 SI-A) naik": "Earlier planting + irrigation (SSD−15 SI-A) rises",
+    "Protokol SI-A: 40 mm tiap 8 hari sejak 30 HST; SI-B: 100 mm × 3 sejak awal bunga.": "Protocol SI-A: 40 mm every 8 days from 30 DAP; SI-B: 100 mm × 3 from flowering.",
+
+    /* ---- calibration table & leftovers ---- */
+    "Model mentah": "Raw model",
+    "Model terkalibrasi": "Calibrated model",
+    "Kalibrasi": "Calibration",
+    "Outlier": "Outlier",
+    "Validasi": "Validation",
+    "Tahap": "Stage",
+    "Residu": "Residual",
+    "Luas ha": "Area ha",
+    "BPS t/ha": "BPS t/ha",
+    "ETc mm": "ETc mm",
+    "Skenario": "Scenario",
+    "Biaya dasar (monokultur)": "Base cost (monoculture)",
+    "Parameter": "Parameter",
+    "Nilai Default": "Default value",
+    "Sumber & Metode": "Source & method",
+    "Outlier 2020 & 2023": "Outliers 2020 & 2023",
+    "0–1 · makin dekat 1 makin baik": "0–1 · closer to 1 is better",
+    "Interval prediksi 95% tahun normal:": "95% prediction interval for normal years:",
+    "Kalibrasi 2014–2022": "Calibration 2014–2022",
+    "Validasi 2024": "Validation 2024",
+    "Outlier 2020, 2023": "Outliers 2020, 2023",
+    "Galat mutlak |M−O|/O (%)": "Absolute error |M−O|/O (%)",
+    "Polong segar (ton/ha)": "Fresh pods (t/ha)",
+
+    /* ---- calibration method & analysis headings ---- */
+    "Kalibrasi langsung parameter proses": "Direct calibration of process parameters",
+    "Parameter terpilih": "Selected parameters",
+    "Pembagian tahun": "Year split",
+    "Metrik akurasi": "Accuracy metrics",
+    "Cara membaca R²": "How to read R²",
+    "Batas model (jujur)": "Model limits (honest)",
+    "Sumber data": "Data source",
+    "Sensitivitas skema: R² bergantung tahun yang masuk": "Scheme sensitivity: R² depends on which years enter",
+    "semua dinilai LOO-CV": "all assessed by LOO-CV",
+    "Uji varian: apakah kovariat menambah daya duga?": "Variant test: do covariates add predictive power?",
+    "Kesimpulan uji:": "Test conclusion:",
+    "Normal 8 tahun (utama)": "8 normal years (primary)",
+    "+ 2024 (tahun hasil tinggi)": "+ 2024 (high-yield year)",
+    "Proses murni (RUE + geser tanam)": "Pure process (RUE + planting shift)",
+    "+ kalibrasi linear": "+ linear calibration",
+    "+ tahun (tren)": "+ year (trend)",
+    "+ luas panen": "+ harvested area",
+    "+ hujan musim (Mar–Agu)": "+ seasonal rainfall (Mar–Aug)",
+    "Model proses (LOO)": "Process model (LOO)",
+    "Persistence (tahun lalu)": "Persistence (previous year)",
+    "Rata-rata 3 tahun sebelumnya": "3-year previous average"
+  };
+
+  /* Aturan untuk string dinamis (angka ikut berubah). */
+  const RULES = [
+    [/^(\d+(?:[.,]\d+)?) HST$/, "$1 DAP"],
+    [/^HST (\d+)$/, "DAP $1"],
+    [/^HST (\d+)–(\d+)$/, "DAP $1–$2"],
+    [/^HST (\d+) \/ (\d+) · (.+)$/, "DAP $1 / $2 · $3"],
+    [/^Fase (\d+) · Perkecambahan$/, "Phase $1 · Germination"],
+    [/^Fase (\d+) · Vegetatif aktif$/, "Phase $1 · Active vegetative"],
+    [/^Fase (\d+) · Pembungaan$/, "Phase $1 · Flowering"],
+    [/^Fase (\d+) · Pengisian polong$/, "Phase $1 · Pod filling"],
+    [/^Fase (\d+) · Pemasakan$/, "Phase $1 · Maturation"],
+    [/^(\d+) · Perkecambahan$/, "$1 · Germination"],
+    [/^(\d+) · Vegetatif aktif$/, "$1 · Active vegetative"],
+    [/^(\d+) · Pembungaan$/, "$1 · Flowering"],
+    [/^(\d+) · Pengisian polong$/, "$1 · Pod filling"],
+    [/^(\d+) · Pemasakan$/, "$1 · Maturation"],
+    [/^(\d+)\. Perkecambahan$/, "$1. Germination"],
+    [/^(\d+)\. Vegetatif aktif$/, "$1. Active vegetative"],
+    [/^(\d+)\. Pembungaan$/, "$1. Flowering"],
+    [/^(\d+)\. Pengisian polong$/, "$1. Pod filling"],
+    [/^(\d+)\. Pemasakan$/, "$1. Maturation"],
+    [/^([+-]?\d+) hari$/, "$1 days"],
+    [/^([+-]?\d+) HST · tanam (.+)$/, "$1 DAP · planted $2"],
+    [/^tanam (.+)$/, "planted $1"],
+    [/^potensi (.+) vs rata-rata BPS (.+) t\/ha$/, "potential $1 vs BPS average $2 t/ha"],
+    [/^perubahan vs skenario historis: (.+)$/, "change vs historical scenario: $1"],
+    [/^selisih air & biomassa (.+)$/, "water & biomass residual $1"],
+    [/^Produksi ([\d.,]+) ha$/, "Production $1 ha"],
+    [/^konv ([\d.,]+) t\/ha · Δ (.+)$/, "conv $1 t/ha · Δ $2"],
+    [/^konv ([\d.,]+) kg$/, "conv $1 kg"],
+    [/^konv ([\d.,]+)% · ambang (.+)$/, "conv $1% · threshold $2"],
+    [/^konv ([\d.,]+) · 1 = tanpa cekaman$/, "conv $1 · 1 = no stress"],
+    [/^konv ([\d.,]+) HST · tanam (.+)$/, "conv $1 DAP · planted $2"],
+    [/^konv (.+) · biaya paket \+(.+)$/, "conv $1 · package cost +$2"],
+    [/^(.+) vs rata-rata BPS (.+) t\/ha$/, "$1 vs BPS average $2 t/ha"],
+    [/^WDF ([\d.,]+) · massa (✓|✗) · panas (\d+) hr$/, "WDF $1 · mass $2 · heat $3 d"],
+    [/^Uji tambahan · (.+) \(n = (\d+)\) · hindcast$/, "Extra test · $1 (n = $2) · hindcast"],
+    [/^Tahun hasil tinggi (.+) diuji di luar kalibrasi$/, "High-yield year $1 tested outside calibration"],
+    [/^R² forward \((\d+) th\)$/, "R² forward ($1 yr)"],
+    [/^LOO semua \(n = (\d+)\)$/, "LOO all (n = $1)"],
+    [/^Tanpa (\d{4})$/, "Without $1"],
+    [/^tahun normal: (.+)$/, "normal years: $1"],
+    [/^rerata (.+) · simpangan baku (.+)$/, "mean $1 · standard deviation $2"],
+    [/^n = (\d+) tahun simulasi$/, "n = $1 simulated years"],
+    [/^median simulasi (.+)$/, "simulation median $1"],
+    [/^galat rata-rata (.+)$/, "mean error $1"],
+    [/^MAE (.+) · n = (\d+)$/, "MAE $1 · n = $2"],
+    [/^d Willmott (.+)$/, "Willmott d $1"],
+    [/^([\d.,]+) blok · ([\d.,]+) tahun uji$/, "$1 blocks · $2 test years"],
+    [/^Blocked CV (\d+) tahun$/, "Blocked CV $1 years"],
+    [/^tahun sama: (.+) · n=(\d+)$/, "same years: $1 · n=$2"],
+    [/^Menghitung (\d+) proyeksi…$/, "Computing $1 projections…"],
+    [/^Sel CO₂ (.+) dimuat$/, "CO₂ cell $1 loaded"],
+    [/^XLSX terbaca: (\d+) baris$/, "XLSX read: $1 rows"],
+    [/^CSV terbaca \((.+)\): (\d+) baris$/, "CSV read ($1): $2 rows"],
+    [/^2024: (.+) ton \((.+)\)$/, "2024: $1 t ($2)"],
+    [/^rata-rata meleset ±(.+)$/, "average miss ±$1"],
+    [/^menjelaskan ±(.+)% variasi antar-tahun$/, "explains ±$1% of inter-year variation"],
+    [/^RF · Tadah hujan$/, "RF · Rainfed"],
+    [/^SI-A · Irigasi terjadwal$/, "SI-A · Scheduled irrigation"],
+    [/^SI-B · Irigasi fase kritis$/, "SI-B · Critical-phase irrigation"],
+    [/^(M\d) · Historis · panen (.+)$/, "$1 · Historical · harvest $2"],
+    [/^(M\d) · (\d{4}s) · panen (.+)$/, "$1 · $2 · harvest $3"],
+    [/^(\d+) hari bersih · radiasi ssrd_mj aktif$/, "$1 clean days · ssrd_mj radiation active"],
+    [/^(\d+) hari bersih · Angstrom diturunkan$/, "$1 clean days · Angstrom derived"],
+    [/^🌊 Limpasan: (.+)$/, "🌊 Runoff: $1"],
+    [/^· P akhir (.+)$/, "· final P $1"],
+    [/^📚 Klimatologi 2024 · tanam (.+)$/, "📚 2024 climatology · planted $1"],
+    [/^🛰 Forecast live · tanam (.+)$/, "🛰 Live forecast · planted $1"],
+    [/^Validasi utama · LOO-CV · n = (\d+)$/, "Primary validation · LOO-CV · n = $1"],
+    [/^(M\d) · Historis (\d{4}–\d{4})$/, "$1 · Historical $2"],
+    [/^Selesai · (\d+)\/(\d+) skenario proyeksi$/, "Done · $1/$2 projection scenarios"],
+    [/^\(([\d.,]+) t\/ha\)\. Tanam terlambat tanpa irigasi \(SSD\+15 RF\) turun$/, "($1 t/ha). Late planting without irrigation (SSD+15 RF) drops"],
+    [/^— jendela kering JJA memangkas pengisian polong\. Tanam lebih awal \+ irigasi \(SSD−15 SI-A\) naik$/, "— the dry JJA window cuts pod filling. Earlier planting + irrigation (SSD−15 SI-A) rises"],
+    [/^\. Protokol SI-A: 40 mm tiap 8 hari sejak 30 HST; SI-B: 100 mm × 3 sejak awal bunga\.$/, ". Protocol SI-A: 40 mm every 8 days from 30 DAP; SI-B: 100 mm × 3 from flowering."]
+  ];
+
+  const originals = new Map();
+  const attrOriginals = new Map();
+  const SKIP = new Set(["SCRIPT", "STYLE", "NOSCRIPT", "TEXTAREA"]);
+  let Lang = "id";
+
+  function clean(s) {
+    return String(s).replace(/\s+/g, " ").trim();
+  }
+
+  function tx(s) {
+    if (typeof s !== "string" || !s.trim()) return s;
+    const core = clean(s);
+    if (Object.prototype.hasOwnProperty.call(EN, core)) return EN[core];
+    for (let i = 0; i < RULES.length; i++) {
+      const r = RULES[i];
+      if (r[0].test(core)) return core.replace(r[0], r[1]);
+    }
+    return core
+      .replace(/°C·hari/g, "°C·day")
+      .replace(/mm\/hari/g, "mm/day")
+      .replace(/\bHST\b/g, "DAP");
+  }
+
+  function translateTextNode(node) {
+    if (!node || node.nodeType !== 3) return;
+    const parent = node.parentElement;
+    if (!parent || SKIP.has(parent.tagName)) return;
+    let raw;
+    if (originals.has(node)) raw = originals.get(node);
+    else { raw = node.nodeValue; if (!raw || !raw.trim()) return; originals.set(node, raw); }
+    const core = clean(raw);
+    if (!core) return;
+    let en = tx(core);
+    if (en === core) return;
+    const lead = (raw.match(/^\s*/) || [""])[0];
+    const trail = (raw.match(/\s*$/) || [""])[0];
+    node.nodeValue = lead + en + trail;
+  }
+
+  function translateAttrs(el) {
+    if (!el || el.nodeType !== 1) return;
+    ["title", "aria-label", "placeholder", "alt"].forEach(attr => {
+      if (!el.hasAttribute(attr)) return;
+      let store = attrOriginals.get(el);
+      if (!store) { store = {}; attrOriginals.set(el, store); }
+      if (!(attr in store)) store[attr] = el.getAttribute(attr);
+      const id = store[attr];
+      if (id == null) return;
+      const en = tx(id);
+      if (en !== id) el.setAttribute(attr, Lang === "en" ? en : id);
+    });
+  }
+
+  function translateTree(root) {
+    if (!root) return;
+    if (root.nodeType === 3) { translateTextNode(root); return; }
+    const walker = document.createTreeWalker(root, NodeFilter.SHOW_ELEMENT | NodeFilter.SHOW_TEXT, null);
+    let n = root;
+    while (n) {
+      if (n.nodeType === 3) translateTextNode(n);
+      else {
+        translateAttrs(n);
+        if (n !== root && SKIP.has(n.tagName)) {
+          // lewati isi script/style
+        }
+      }
+      n = walker.nextNode();
+    }
+  }
+
+  function restoreID() {
+    originals.forEach((v, node) => {
+      try { node.nodeValue = v; } catch (e) { }
+    });
+    attrOriginals.forEach((store, el) => {
+      Object.keys(store).forEach(attr => {
+        try { el.setAttribute(attr, store[attr]); } catch (e) { }
+      });
+    });
+  }
+
+  const TITLE_ID = "Buncis & Langit yang Berubah — Model Simulasi + Kelayakan Tanam Open-Meteo";
+  const TITLE_EN = "Beans & the Changing Sky — Simulation Model + Open-Meteo Planting Suitability";
+  const DESC_ID = "Simulator pertumbuhan buncis berbasis cuaca Magelang: 5 skenario proyeksi monsunal M0–M4, lab skenario G×E×M, kalibrasi & validasi BPS, forecast Open-Meteo, dan modul penyelamatan panen interaktif.";
+  const DESC_EN = "Weather-driven bean growth simulator for Magelang: 5 monsoon projection scenarios M0–M4, G×E×M scenario lab, BPS calibration & validation, Open-Meteo forecast, and an interactive harvest-rescue module.";
+
+  function translateCharts() {
+    if (typeof CHARTS === "undefined" || !CHARTS) return;
+    Object.values(CHARTS).forEach(c => {
+      if (!c) return;
+      (c.data && c.data.datasets || []).forEach(ds => {
+        if (!ds || typeof ds.label !== "string") return;
+        if (ds.__idLabel === undefined) ds.__idLabel = ds.label;
+        ds.label = Lang === "en" ? tx(ds.__idLabel) : ds.__idLabel;
+      });
+      const scales = c.options && c.options.scales || {};
+      Object.keys(scales).forEach(k => {
+        const t = scales[k] && scales[k].title;
+        if (t && typeof t.text === "string" && t.text) {
+          if (t.__idText === undefined) t.__idText = t.text;
+          t.text = Lang === "en" ? tx(t.__idText) : t.__idText;
+        }
+      });
+      if (c.options && c.options.plugins && c.options.plugins.title && typeof c.options.plugins.title.text === "string") {
+        const pt = c.options.plugins.title;
+        if (pt.__idText === undefined) pt.__idText = pt.text;
+        pt.text = Lang === "en" ? tx(pt.__idText) : pt.__idText;
+      }
+      styleChart(c);
+    });
+  }
+
+  function applyLang(next, persist) {
+    Lang = next === "en" ? "en" : "id";
+    document.documentElement.setAttribute("lang", Lang);
+    if (persist) {
+      try { localStorage.setItem(LS_LANG, Lang); } catch (e) { }
+    }
+    $$("#langToggle button").forEach(b => {
+      const on = b.dataset.lang === Lang;
+      b.classList.toggle("on", on);
+      b.setAttribute("aria-pressed", on ? "true" : "false");
+    });
+    if (Lang === "en") {
+      translateTree(document.body);
+      document.title = TITLE_EN;
+      const md = document.querySelector('meta[name="description"]');
+      if (md) md.setAttribute("content", DESC_EN);
+    } else {
+      restoreID();
+      document.title = TITLE_ID;
+      const md = document.querySelector('meta[name="description"]');
+      if (md) md.setAttribute("content", DESC_ID);
+    }
+    const btn = $("#btnTheme");
+    if (btn) {
+      const idTitle = Theme.current === "dark" ? "Aktifkan tema terang" : "Aktifkan tema gelap";
+      btn.title = Lang === "en" ? tx(idTitle) : idTitle;
+      btn.setAttribute("aria-label", btn.title);
+    }
+    const tourBtn = $("#btnTour");
+    if (tourBtn) {
+      const tourTitle = "Tur pemandu untuk pengunjung booth";
+      tourBtn.title = Lang === "en" ? tx(tourTitle) : tourTitle;
+    }
+    translateCharts();
+  }
+
+  function initLang() {
+    let initial = "id";
+    try {
+      const s = localStorage.getItem(LS_LANG);
+      if (s === "en" || s === "id") initial = s;
+      else if (document.documentElement.getAttribute("lang") === "en") initial = "en";
+    } catch (e) { }
+    Lang = "en";
+    applyLang(initial, false);
+    $$("#langToggle button").forEach(b => {
+      b.addEventListener("click", () => {
+        if (b.dataset.lang === Lang) return;
+        applyLang(b.dataset.lang, true);
+      });
+    });
+    const mo = new MutationObserver(muts => {
+      if (Lang !== "en") return;
+      muts.forEach(m => {
+        if (m.type !== "childList") return;
+        m.addedNodes.forEach(n => {
+          if (n.nodeType === 1 || n.nodeType === 3) translateTree(n);
+        });
+      });
+    });
+    mo.observe(document.body, { childList: true, subtree: true });
+  }
+
+  /* ==========================================================================
+     3. HOOK GRAFIK — agar grafik baru langsung ikut tema & bahasa
+     ========================================================================== */
+  function prepareChartConfig(cfg) {
+    if (!cfg) return;
+    (cfg.data && cfg.data.datasets || []).forEach(ds => {
+      if (ds && typeof ds.label === "string") {
+        if (ds.__idLabel === undefined) ds.__idLabel = ds.label;
+        ds.label = Lang === "en" ? tx(ds.__idLabel) : ds.__idLabel;
+      }
+    });
+    const scales = cfg.options && cfg.options.scales || {};
+    Object.keys(scales).forEach(k => {
+      const sc = scales[k];
+      if (sc && sc.title && typeof sc.title.text === "string") {
+        if (sc.title.__idText === undefined) sc.title.__idText = sc.title.text;
+        sc.title.text = Lang === "en" ? tx(sc.title.__idText) : sc.title.__idText;
+      }
+    });
+    if (cfg.options && cfg.options.plugins && cfg.options.plugins.title && typeof cfg.options.plugins.title.text === "string") {
+      const pt = cfg.options.plugins.title;
+      if (pt.__idText === undefined) pt.__idText = pt.text;
+      pt.text = Lang === "en" ? tx(pt.__idText) : pt.__idText;
+    }
+  }
+
+  function hookCharts() {
+    if (typeof chart !== "function") return;
+    const orig = chart;
+    // eslint-disable-next-line no-global-assign
+    chart = function (id, cfg) {
+      prepareChartConfig(cfg);
+      const c = orig(id, cfg);
+      if (c) styleChart(c);
+      return c;
+    };
+  }
+
+  /* ==========================================================================
+     4. INIT
+     ========================================================================== */
+  initTheme();
+  hookCharts();
+  initLang();
+  themeCharts();
+  translateCharts();
+  setTimeout(() => { themeCharts(); translateCharts(); }, 400);
+
+  window.UI = { applyTheme, applyLang, tx, refreshCharts: () => { themeCharts(); translateCharts(); } };
+})();
