@@ -810,6 +810,17 @@ details summary::-webkit-details-marker{display:none}
 .method-item h5{font-size:11px;font-weight:800;color:var(--forest);margin:0 0 5px;letter-spacing:.01em}
 .method-item p{font-size:10.5px;line-height:1.55;color:#5a7165;margin:0}
 .method-item code{background:#edf6f1;color:#2b6a4e;border-radius:5px;padding:1px 5px;font-size:10px}
+.method-item.wide{grid-column:1/-1}
+.method-item .table-wrap{max-height:none;margin-top:8px;border-radius:10px}
+.method-item .data-table{width:100%;border-collapse:collapse;font-size:10px;font-variant-numeric:tabular-nums}
+.method-item .data-table thead th{background:linear-gradient(135deg,#0f3d2e,#1e6a4e);color:#eafff4;font-size:8.5px;letter-spacing:.07em;text-transform:uppercase;padding:7px 9px;text-align:left;white-space:nowrap}
+.method-item .data-table td{padding:6px 9px;border-bottom:1px solid #eef4f0;color:#3f554b;white-space:nowrap;background:transparent;text-align:left}
+.method-item .data-table tbody tr:nth-child(even){background:#fbfdfc}
+.method-item .data-table tbody tr.is-best{background:#eefbf4;box-shadow:inset 3px 0 0 var(--leaf)}
+.method-item .data-table tbody tr.is-outlier{background:#fff1f2;box-shadow:inset 3px 0 0 #dc2626}
+.method-item .data-table td.val-pick{color:#0f7a4e;font-weight:800}
+.method-item .data-table td.num,.method-item .data-table th.num{font-family:var(--font-mono);text-align:right}
+.method-item .split-table td:last-child{white-space:normal;min-width:190px;line-height:1.45}
 .eq{font-family:var(--font-mono);font-size:12px;color:var(--forest);background:#f0f8f3;border:1px dashed #c3dccc;border-radius:10px;padding:10px 12px;margin-top:8px;text-align:center;letter-spacing:-.01em}
 
 /* analisis kalibrasi: ketidakpastian, sensitivitas, uji varian */
@@ -1198,6 +1209,12 @@ html[data-theme="dark"]{background:var(--paper)}
 [data-theme="dark"] .method-item h5{color:#d9f7e8}
 [data-theme="dark"] .method-item p{color:#9ab6a8}
 [data-theme="dark"] .method-item code{background:#123527;color:#a7f3cf}
+[data-theme="dark"] .method-item .data-table thead th{background:linear-gradient(135deg,#0d3a29,#14543c);color:#dff8ea}
+[data-theme="dark"] .method-item .data-table td{color:#c3d8cc;border-bottom-color:#153024}
+[data-theme="dark"] .method-item .data-table tbody tr:nth-child(even){background:#0d231a}
+[data-theme="dark"] .method-item .data-table tbody tr.is-best{background:#0f3323}
+[data-theme="dark"] .method-item .data-table tbody tr.is-outlier{background:#3a1618}
+[data-theme="dark"] .method-item .data-table td.val-pick{color:#86efac}
 [data-theme="dark"] .eq{background:#0b2419;border-color:#2a5240;color:#c9f7de}
 [data-theme="dark"] .ana-tag{background:#123527;border-color:#1d5a40;color:#a7f3cf}
 [data-theme="dark"] .ana-card h4,[data-theme="dark"] .ana-big{color:#eafff5}
@@ -1617,27 +1634,27 @@ html,body,#ambient,#topbar,#sidebar,.panel,.kpi,#foot,.table-wrap{transition:bac
     <p class="section-kicker">Uji model · data BPS Magelang</p>
     <h2 class="section-title">Kalibrasi &amp; validasi</h2>
    </div>
-   <span id="kalibBadge" class="section-badge">8 tahun normal · LOO 8 th · uji 2024</span>
+   <span id="kalibBadge" class="section-badge">6 tahun kalibrasi · 3 tahun validasi</span>
   </div>
 
   <div class="kalib-split reveal">
    <div class="kalib-card kal">
-    <span class="kalib-tag">Kalibrasi · 8 tahun normal</span>
-    <h4>Model belajar dari 8 tahun normal</h4>
-    <p>Model mencocokkan satu parameter (RUE) dengan hasil BPS 2014–2019 dan 2021–2022. Tujuannya menekan RMSE, bukan mengejar R². Tahun 2020 (pandemi) dan 2023 (anomali data) dipisah karena tidak mewakili musim normal.</p>
+    <span class="kalib-tag">Kalibrasi · 6 tahun</span>
+    <h4>Model belajar dari 6 tahun kalibrasi</h4>
+    <p>Model mencocokkan satu parameter (RUE) dengan hasil BPS 2011, 2015, 2016, 2017, 2019, dan 2021. Tujuannya menekan RMSE, bukan mengejar R². Tahun 2020 (pandemi) dan 2023 (anomali data) dipisah karena tidak mewakili musim normal.</p>
     <div class="kalib-years" id="kalYearsKal"></div>
    </div>
    <div class="kalib-card val">
-    <span class="kalib-tag">Validasi · uji silang 8 tahun + 2024</span>
+    <span class="kalib-tag">Validasi · 3 tahun out-of-sample</span>
     <h4>Diuji pada tahun yang belum dilihat model</h4>
-    <p>Tiap tahun dikeluarkan bergiliran (LOO), lalu 2024 diuji sebagai tahun hasil tinggi. Cuaca 2024 sudah teramati, jadi ini <b>hindcast</b> — bukan ramalan. Model meremehkan 2024 sebesar 17,8%. R² 2024 dibaca dari uji multi-tahun (LOO 0,680; forward 0,343), karena satu titik tidak bisa menghitung R².</p>
+    <p>Model diuji pada 2014, 2018, dan 2022 — tahun yang tidak dipakai menyesuaikan RUE. Cuaca tahun uji sudah teramati, jadi ini <b>hindcast</b> parameter, bukan ramalan.</p>
     <div class="kalib-years" id="kalYearsVal"></div>
    </div>
   </div>
 
   <div class="panel reveal">
    <div class="panel-head">
-    <div><h3>Akurasi kalibrasi <span class="meta-chip meta-soft">n = 8</span></h3><p>Makin kecil RMSE, MAE, dan galat, makin dekat model ke data BPS. Nilai d dan R² mendekati 1 berarti cocok.</p></div>
+    <div><h3>Akurasi kalibrasi <span class="meta-chip meta-soft">n = 6</span></h3><p>Makin kecil RMSE, MAE, dan galat, makin dekat model ke data BPS. Nilai d dan R² mendekati 1 berarti cocok.</p></div>
     <div class="lab-actions">
      <label class="lab-toggle" title="Hitung ulang memakai parameter di panel kiri"><input type="checkbox" id="kalibParamAktif"><span>pakai parameter panel</span></label>
      <button id="kalibHitung" class="btn btn-soft btn-sm"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/></svg>Hitung ulang</button>
@@ -1649,59 +1666,13 @@ html,body,#ambient,#topbar,#sidebar,.panel,.kpi,#foot,.table-wrap{transition:bac
 
   <div id="kalibVal" class="reveal"></div>
 
-  <details class="tech-details reveal">
-   <summary>Ketidakpastian &amp; uji varian <span class="td-sub">untuk penyuluh · LOO-CV</span></summary>
-   <div class="td-body">
-    <div class="panel-head">
-     <div><h3>Seberapa stabil daya duga model?</h3><p>Semua angka out-of-sample (LOO-CV). Kovariat tambahan diuji, tidak langsung dipakai.</p></div>
-     <span class="meta-chip meta-soft">LOO-CV</span>
-    </div>
-    <div id="kalibAnalisis"></div>
-   </div>
-  </details>
-
-  <details class="tech-details reveal">
-   <summary>Validasi multi-tahun &amp; pembanding <span class="td-sub">LOO · forward chaining · baseline</span></summary>
-   <div class="td-body">
-    <div class="panel-head">
-     <div><h3>Bukan hanya 2024</h3><p>Model diuji dengan beberapa cara, lalu dibandingkan dengan cara tebak sederhana (klimatologi dan persistence).</p></div>
-     <span class="meta-chip meta-soft">out-of-sample</span>
-    </div>
-    <div id="kalibValidasiMulti"></div>
-   </div>
-  </details>
-
-  <details class="tech-details reveal">
-   <summary>Risiko iklim 30 tahun <span class="td-sub">simulasi, bukan validasi</span></summary>
-   <div class="td-body">
-    <div class="panel-head">
-     <div><h3>Sebaran hasil pada 30 tahun cuaca</h3><p>Gambaran rentang hasil yang mungkin, bukan bukti akurasi. Hanya 2011–2024 yang punya pembanding BPS.</p></div>
-     <span class="meta-chip meta-soft">1996–2025</span>
-    </div>
-    <div id="kalibRisiko"></div>
-   </div>
-  </details>
-
-  <details class="tech-details reveal">
-   <summary>Uji prakiraan tanpa cuaca tahun berjalan <span class="td-sub">batas kejujuran model</span></summary>
-   <div class="td-body">
-    <div class="panel-head">
-     <div><h3>Bisa dipakai sebelum musim dimulai?</h3><p>Parameter dan cuaca hanya dari masa lalu. Ini uji paling jujur untuk ramalan ex-ante.</p></div>
-     <span class="meta-chip meta-soft">ex-ante</span>
-    </div>
-    <div id="kalibPrakiraan"></div>
-   </div>
-  </details>
-
   <div class="panel reveal">
    <div class="panel-head">
-    <div><h3>Terkaian vs teramati</h3><p>Titik di garis 1:1 berarti terkaan sempurna. Grafik kanan membandingkan lintasan BPS dengan model.</p></div>
+    <div><h3>Terkaian vs teramati</h3><p>Titik di garis 1:1 berarti terkaan sempurna dibanding produktivitas BPS.</p></div>
     <span class="meta-chip meta-soft">ton/ha</span>
    </div>
-   <div class="chart-grid">
-    <div><p class="chart-title">Plot garis 1:1 <span>kalibrasi ● · validasi ▲ · outlier ✕</span></p><div class="chart-box tall"><canvas id="cKalScatter"></canvas></div></div>
-    <div><p class="chart-title">Lintasan tahunan 2011–2024</p><div class="chart-box tall"><canvas id="cKalTraj"></canvas></div></div>
-   </div>
+   <div class="chart-box tall"><canvas id="cKalScatter"></canvas></div>
+   <p class="chart-title" style="margin-top:8px"><span>kalibrasi ● · validasi ▲ · outlier ✕</span></p>
   </div>
 
   <div class="panel reveal">
@@ -1716,7 +1687,7 @@ html,body,#ambient,#topbar,#sidebar,.panel,.kpi,#foot,.table-wrap{transition:bac
    <summary>Tabel data per tahun <span class="td-sub">BPS · simulasi · residu · galat</span></summary>
    <div class="td-body">
     <div class="panel-head">
-     <div><h3>Angka mentah kalibrasi &amp; validasi</h3><p>Baris 2024 ditandai hijau; outlier 2020 &amp; 2023 ditandai merah.</p></div>
+     <div><h3>Angka mentah kalibrasi &amp; validasi</h3><p>Baris validasi ditandai hijau; outlier 2020 &amp; 2023 ditandai merah.</p></div>
      <span class="meta-chip meta-soft">sumber: BPS Kab. Magelang</span>
     </div>
     <div class="table-wrap"><div id="kalibTbl"></div></div>

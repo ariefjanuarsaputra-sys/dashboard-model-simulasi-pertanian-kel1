@@ -97,7 +97,7 @@ Semua uji harus berakhir dengan status lulus sebelum perubahan model diunggah.
 ## 5. Ringkasan isi website
 
 - **Dashboard** — parameter tanaman, tanah, dan cuaca; hasil simulasi harian.
-- **Kalibrasi & validasi** — pembandingan dengan data BPS 2011–2024, LOO, dan skema kalibrasi.
+- **Kalibrasi & validasi** — pembandingan dengan data BPS: 6 tahun kalibrasi, 3 tahun validasi berstrata (satu dari tiap sepertiga hasil), 2 outlier; uji kestabilan 27 split berstrata / 84 semua split, LOO sebagai uji batas.
 - **Lab Skenario** — mulsa, fosfor, irigasi, PHT, analisis ekonomi, dan Monte Carlo.
 - **Animasi pertumbuhan** — visualisasi fase tanaman dari hari ke hari.
 - **Prakiraan tanam** — skor kelayakan tanggal tanam dari prakiraan cuaca.

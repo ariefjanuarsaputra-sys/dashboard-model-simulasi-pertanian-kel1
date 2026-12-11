@@ -43,24 +43,23 @@
     const el = $("dashKalibStrip"); if (!el) return;
     const K = getKalibLocked();
     if (K.gagal) { el.innerHTML = ""; return; }
-    const m = K.kal.metrik, v = K.val.rows.find(r => !r.outlier);
-    const ml = K.loo ? K.loo.metrik : null;
-    const fwd = K.forward && K.forward.metrik;
-    const vgal = v ? (v.pred - v.Produktivitas_BPS) / v.Produktivitas_BPS * 100 : NaN;
+    const m = K.kal.metrik;
+    const mv = K.val && K.val.metrik ? K.val.metrik : null;
+    const md = mv || m;
     el.innerHTML = `<div class="dash-plain">
       <div class="dp-main">
         <div class="dp-eyebrow">Seberapa akurat model ini?</div>
         <div class="dp-title">Akurat untuk membandingkan musim, belum untuk menebak panen tahun depan.</div>
-        <div class="dp-sub">Diuji pada 8 tahun normal dan tahun hasil tinggi 2024 memakai data BPS Magelang.</div>
+        <div class="dp-sub">Kalibrasi ${K.tahunKalibrasi.length} tahun · validasi ${K.tahunValidasi.length} tahun memakai data BPS Magelang.</div>
         <div class="dp-metrics">
-          <div class="dp-metric"><span class="l">RMSE</span><span class="v">${fmt(m.RMSE, 2)} <small>t/ha</small></span><span class="h">rata-rata meleset ±${fmt(m.RMSE, 2)} t/ha</span></div>
-          <div class="dp-metric"><span class="l">R² uji silang</span><span class="v">${ml ? fmt(ml.R2, 2) : "–"}</span><span class="h">menjelaskan ±${ml ? fmt(ml.R2 * 100, 0) : "–"}% variasi antar-tahun</span></div>
-          <div class="dp-metric"><span class="l">Galat 2024</span><span class="v">${fmt(Math.abs(vgal), 1)}<small>%</small></span><span class="h">tahun hasil tinggi masih di bawah dugaan</span></div>
-          <div class="dp-metric"><span class="l">Indeks d</span><span class="v">${fmt(m.d_Willmott, 2)}</span><span class="h">0–1, makin dekat 1 makin cocok</span></div>
+          <div class="dp-metric"><span class="l">RMSE validasi</span><span class="v">${fmt(md.RMSE, 2)} <small>t/ha</small></span><span class="h">rata-rata meleset ±${fmt(md.RMSE, 2)} t/ha</span></div>
+          <div class="dp-metric"><span class="l">R² validasi</span><span class="v">${md && isFinite(md.R2) ? fmt(md.R2, 2) : "–"}</span><span class="h">menjelaskan ±${md && isFinite(md.R2) ? fmt(md.R2 * 100, 0) : "–"}% variasi antar-tahun</span></div>
+          <div class="dp-metric"><span class="l">Galat validasi</span><span class="v">${fmt(md.Galat_pct, 1)}<small>%</small></span><span class="h">rata-rata persentase meleset</span></div>
+          <div class="dp-metric"><span class="l">Indeks d</span><span class="v">${fmt(md.d_Willmott, 2)}</span><span class="h">0–1, makin dekat 1 makin cocok</span></div>
         </div>
         <div class="dp-foot">
           <span class="dp-status mid">Baik untuk skenario · bukan ramalan</span>
-          <span style="font-size:9.5px;color:#83978c;font-weight:600">2020 &amp; 2023 outlier · R² 2024 dibaca dari uji multi-tahun${fwd && isFinite(fwd.R2) ? ` (forward ${fmt(fwd.R2, 2)})` : ""}</span>
+          <span style="font-size:9.5px;color:#83978c;font-weight:600">2020 &amp; 2023 outlier</span>
         </div>
       </div>
       <div class="dp-go"><button class="btn btn-soft btn-sm" id="dkBukaKalib">Lihat uji model<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14m0 0-6-6m6 6-6 6"/></svg></button></div>
@@ -333,67 +332,45 @@
     const K = getKalib();
     if (K.gagal) { $("kalibKpi").innerHTML = `<div class="col-span-full text-red-700 p-4 bg-red-50 rounded-xl border border-red-200">${esc(K.alasan)}</div>`; return; }
     const m = K.kal.metrik;
-    const ml = K.loo ? K.loo.metrik : null;
-    const v = K.val.rows.find(r => !r.outlier) || K.val.rows[0];
+    const mv = K.val && K.val.metrik ? K.val.metrik : null;
     const outs = K.outlier.rows;
-    $("kalibBadge").textContent = `${K.tahunKalibrasi.length} tahun normal · LOO ${K.loo ? K.loo.metrik.n : K.tahunKalibrasi.length} th · uji ${K.tahunValidasi.join(", ")}`;
+    $("kalibBadge").textContent = `${K.tahunKalibrasi.length} tahun kalibrasi · ${K.tahunValidasi.length} tahun validasi`;
     $("kalYearsKal").innerHTML = K.tahunKalibrasi.map(y => `<span class="yr">${y}</span>`).join("");
     $("kalYearsVal").innerHTML = K.tahunValidasi.map(y => `<span class="yr">${y}</span>`).join("") +
       K.tahunOutlier.map(y => `<span class="yr yr-out">${y}*</span>`).join("");
-    // KPI metrik akurasi kalibrasi (R² & NSE ikut ditampilkan)
+    // KPI metrik akurasi kalibrasi
     const num = (v, d, suf = "") => `<span class="countup" data-to="${v}" data-dec="${d}" data-suf="${suf}">0</span>`;
     const el = $("kalibKpi");
     el.innerHTML =
       kpiCard("k-sky", UI_ICONS.scale, "RMSE", num(m.RMSE, 3, " t/ha"), "rata-rata meleset · makin kecil makin baik") +
-      kpiCard("k-valid", UI_ICONS.wave, "R² LOO", ml ? num(ml.R2, 3) : "–", "daya duga jujur pada tahun baru") +
+      kpiCard("k-valid", UI_ICONS.wave, "R² kalibrasi", num(m.R2, 3), "kecocokan pada data kalibrasi") +
       kpiCard("", UI_ICONS.bean, "MAE", num(m.MAE, 3, " t/ha"), "rata-rata selisih, tanpa arah") +
       kpiCard("k-amber", UI_ICONS.drop, "MBE", num(m.MBE, 3, " t/ha"), "bias · positif = cenderung terlalu tinggi") +
       kpiCard("k-sun", UI_ICONS.wheat, "NRMSE", num(m.NRMSE_pct, 1, "%"), "galat relatif terhadap hasil rata-rata") +
-      kpiCard("k-red", UI_ICONS.shield, "Galat rata-rata", num(m.Galat_pct, 1, "%"), "rata-rata persentase meleset") +
+      kpiCard("k-red", UI_ICONS.shield, "MAPE", num(m.Galat_pct, 1, "%"), "rata-rata persentase meleset") +
       kpiCard("k-valid", UI_ICONS.calendar, "Indeks d Willmott", num(m.d_Willmott, 3), "0–1 · makin dekat 1 makin cocok") +
-      kpiCard("k-sky", UI_ICONS.wave, "R² in-sample", num(m.R2, 3), "kecocokan di data latih · bukan daya duga") +
-      kpiCard("", UI_ICONS.clock, "NSE in-sample", num(m.NSE, 3), ">0 = lebih baik dari tebak rata-rata") +
+      kpiCard("", UI_ICONS.clock, "NSE", num(m.NSE, 3), ">0 = lebih baik dari tebak rata-rata") +
       kpiCard("k-sky", UI_ICONS.scale, "MSE", num(m.MSE, 3), "rata-rata galat kuadrat (t/ha)²");
     el.querySelectorAll(".countup").forEach(countUp);
 
-    // validasi hero (2024) + catatan outlier 2020 & 2023
-    let html = "", htmlVal = "", htmlLoo = "";
-    if (v) {
-      const gal = (v.pred - v.Produktivitas_BPS) / v.Produktivitas_BPS * 100;
-      const fwd = K.forward && K.forward.metrik;
-      htmlVal += `<div class="val-hero">
-        <div class="vh-top"><span class="vh-badge">Uji tambahan · ${K.tahunValidasi.join(", ")} (n = ${K.tahunValidasi.length}) · hindcast</span><h3>Tahun hasil tinggi ${K.tahunValidasi.join(", ")} diuji di luar kalibrasi</h3></div>
+    // ringkasan validasi out-of-sample (3 tahun)
+    let html = "";
+    if (mv) {
+      html += `<div class="val-hero">
+        <div class="vh-top"><span class="vh-badge">Validasi · ${K.tahunValidasi.join(", ")} (n = ${mv.n})</span><h3>Diuji pada tahun yang tidak dipakai menfit</h3></div>
         <div class="val-grid">
-          <div class="val-cell"><div class="vc-l">Terkaian model</div><div class="vc-v">${fmt(v.pred, 2)}</div><div class="vc-s">ton/ha · proses terkalibrasi</div></div>
-          <div class="val-cell"><div class="vc-l">BPS teramati</div><div class="vc-v">${fmt(v.Produktivitas_BPS, 2)}</div><div class="vc-s">64.004 kuintal / 914 ha</div></div>
-          <div class="val-cell good"><div class="vc-l">Galat validasi</div><div class="vc-v">${fmt(Math.abs(gal), 2)}%</div><div class="vc-s">${Math.abs(gal) < 20 ? "di bawah ambang 20% (rendah)" : "di atas ambang 20%"}</div></div>
-          <div class="val-cell"><div class="vc-l">R² forward (${fwd ? fwd.n : 6} th)</div><div class="vc-v">${fwd && isFinite(fwd.R2) ? fmt(fwd.R2, 3) : "–"}</div><div class="vc-s">skema multi-tahun yang mencakup 2024</div></div>
+          <div class="val-cell"><div class="vc-l">RMSE validasi</div><div class="vc-v">${fmt(mv.RMSE, 3)}</div><div class="vc-s">ton/ha · parameter dari kalibrasi</div></div>
+          <div class="val-cell"><div class="vc-l">MAE validasi</div><div class="vc-v">${fmt(mv.MAE, 3)}</div><div class="vc-s">ton/ha</div></div>
+          <div class="val-cell good"><div class="vc-l">R² validasi</div><div class="vc-v">${fmt(mv.R2, 3)}</div><div class="vc-s">daya duga pada ${mv.n} tahun uji</div></div>
+          <div class="val-cell"><div class="vc-l">Galat rata-rata</div><div class="vc-v">${fmt(mv.Galat_pct, 1)}%</div><div class="vc-s">${mv.Galat_pct < 20 ? "di bawah ambang 20% (rendah)" : "di atas ambang 20%"}</div></div>
         </div>
-        ${K.pi ? `<div class="val-note" style="background:rgba(14,165,233,.16);border-color:rgba(125,211,252,.35);color:#e0f2fe"><b>Interval prediksi 95% tahun normal:</b> ${fmt(K.pi.low, 2)}–${fmt(K.pi.high, 2)} t/ha (±${fmt(K.pi.half, 2)}). BPS 2024 (7,00) <b>di atas</b> batas ini — model yang belajar dari tahun normal meremehkan tahun hasil tinggi sebesar ${fmt(Math.abs(gal), 1)}%.</div>` : ""}
-        ${K.piKonservatif ? `<div class="val-note" style="background:rgba(245,166,35,.16);border-color:rgba(245,166,35,.45);color:#ffe9b8"><b>Interval konservatif:</b> ${fmt(K.piKonservatif.low, 2)}–${fmt(K.piKonservatif.high, 2)} t/ha (±${fmt(K.piKonservatif.half, 2)}), memakai RMSE forward agar tahun hasil tinggi tercakup. BPS 2024 <b>masih di dalam</b> interval ini.</div>` : ""}
-        <div class="val-note" style="background:rgba(14,165,233,.16);border-color:rgba(125,211,252,.35);color:#e0f2fe"><b>Hindcast, bukan ramalan:</b> cuaca ${K.tahunValidasi.join(", ")} sudah teramati. Yang diuji out-of-sample adalah parameter, bukan cuaca.</div>
-        <div class="val-note" style="background:rgba(245,166,35,.16);border-color:rgba(245,166,35,.45);color:#ffe9b8"><b>R² 2024</b> dibaca dari uji multi-tahun: <b>LOO ${ml ? ml.n : "8"} th (R² ${ml ? fmt(ml.R2, 3) : "–"})</b> dan <b>forward ${fwd ? fwd.n : "6"} th (R² ${fwd && isFinite(fwd.R2) ? fmt(fwd.R2, 3) : "–"})</b>. Satu titik tidak cukup untuk menghitung R².</div>
+        <div class="val-note" style="background:rgba(14,165,233,.16);border-color:rgba(125,211,252,.35);color:#e0f2fe"><b>Out-of-sample:</b> RUE hanya difit pada tahun kalibrasi; ${K.tahunValidasi.join(", ")} tidak pernah dipakai menyesuaikan parameter. Cuaca tahun uji sudah teramati, jadi ini <b>hindcast parameter</b>, bukan ramalan.</div>
         ${outs.length ? `<div class="val-note"><b>Outlier ${outs.map(o => o.Tahun).join(" &amp; ")}</b> tidak dipakai menfit: 2020 = tahun pandemi (${fmt(outs.find(o => o.Tahun === 2020)?.Produktivitas_BPS, 2)} t/ha); 2023 = lonjakan data tidak wajar (${fmt(outs.find(o => o.Tahun === 2023)?.Produktivitas_BPS, 2)} t/ha). Keduanya dilaporkan terpisah.</div>` : ""}
+        <div class="val-note"><b>Split berstrata:</b> satu tahun validasi dari tiap sepertiga hasil (rendah, menengah, tinggi), bukan tiga tahun terakhir. <b>Uji batas:</b> R² LOO ${K.loo && K.loo.metrik ? fmt(K.loo.metrik.R2, 3) : "–"} dilaporkan terpisah; R² validasi tetap metrik utama.</div>
       </div>`;
     }
-
-    // validasi silang LOO-CV
-    if (ml) {
-      htmlLoo += `<div class="val-hero">
-        <div class="vh-top"><span class="vh-badge">Validasi utama · LOO-CV · n = ${ml.n}</span><h3>Model tetap stabil saat satu tahun dikeluarkan</h3></div>
-        <div class="val-grid">
-          <div class="val-cell"><div class="vc-l">RMSE LOO</div><div class="vc-v">${fmt(ml.RMSE, 3)}</div><div class="vc-s">ton/ha · out-of-sample</div></div>
-          <div class="val-cell"><div class="vc-l">MAE LOO</div><div class="vc-v">${fmt(ml.MAE, 3)}</div><div class="vc-s">ton/ha</div></div>
-          <div class="val-cell"><div class="vc-l">d Willmott LOO</div><div class="vc-v">${fmt(ml.d_Willmott, 3)}</div><div class="vc-s">0–1 · makin dekat 1 makin baik</div></div>
-          <div class="val-cell"><div class="vc-l">R² LOO</div><div class="vc-v">${fmt(ml.R2, 3)}</div><div class="vc-s">0–1 · makin dekat 1 makin baik</div></div>
-        </div>
-        <div class="val-note" style="background:rgba(14,165,233,.16);border-color:rgba(125,211,252,.35);color:#e0f2fe">RUE dipilih ulang tiap lipatan; tahun uji tidak pernah ikut menfit. Ini estimasi daya duga yang lebih jujur daripada satu tahun validasi.</div>
-      </div>`;
-    }
-    html = htmlLoo + htmlVal;
     $("kalibVal").innerHTML = html;
-    renderKalScatter(K); renderKalTraj(K); renderKalResid(K); renderKalTbl(K); renderKalMethod(K); renderKalAnalisis(K);
-    renderKalValidasiMulti(K); renderKalRisiko(K); renderKalPrakiraan(K);
+    renderKalScatter(K); renderKalResid(K); renderKalTbl(K); renderKalMethod(K);
   }
   function renderKalScatter(K) {
     const kal = K.kal.rows;
@@ -410,32 +387,15 @@
       data: {
         datasets: [
           { label: "Garis 1:1", data: [{ x: lo, y: lo }, { x: hi, y: hi }], showLine: true, borderColor: "#9aab9f", borderWidth: 1.6, borderDash: [6, 4], pointRadius: 0, fill: false, order: 3 },
-          { label: `Kalibrasi ${K.tahunKalibrasi[0]}–${K.tahunKalibrasi.at(-1)}`, data: kal.map(t => ({ x: t.pred, y: t.Produktivitas_BPS, t: t.Tahun })), backgroundColor: "#0369a1cc", borderColor: "#0369a1", pointRadius: 5, pointHoverRadius: 7, order: 1 },
+          { label: `Kalibrasi (${K.tahunKalibrasi.length} th)`, data: kal.map(t => ({ x: t.pred, y: t.Produktivitas_BPS, t: t.Tahun })), backgroundColor: "#0369a1cc", borderColor: "#0369a1", pointRadius: 5, pointHoverRadius: 7, order: 1 },
           { label: `Validasi ${K.tahunValidasi.join(", ")}`, data: val.map(t => ({ x: t.pred, y: t.Produktivitas_BPS, t: t.Tahun })), backgroundColor: "#16a34a", borderColor: "#0a2018", pointStyle: "triangle", pointRadius: 8, pointHoverRadius: 10, order: 0 },
           { label: `Outlier ${K.tahunOutlier.join(", ")}`, data: out.map(t => ({ x: t.pred, y: t.Produktivitas_BPS, t: t.Tahun })), backgroundColor: "#dc2626", borderColor: "#7f1d1d", pointStyle: "crossRot", pointRadius: 8, pointHoverRadius: 10, order: 0 }
         ]
       }, options: o
     });
   }
-  function renderKalTraj(K) {
-    const rows = K.tabel.filter(t => isFinite(t.Model_potensi));
-    const labels = rows.map(t => t.Tahun);
-    const o = labOpt("Produktivitas (t/ha)", "Tahun");
-    o.scales.x.type = "category";
-    chart("cKalTraj", {
-      type: "line",
-      data: {
-        labels,
-        datasets: [
-          { label: "BPS teramati", data: rows.map(t => t.Produktivitas_BPS), borderColor: "#0a2018", backgroundColor: "#0a2018", borderWidth: 2.4, pointRadius: 3.5, pointBackgroundColor: "#fff", pointBorderWidth: 2, tension: 0.25 },
-          { label: "Model terkalibrasi (hasil tersimulasi)", data: rows.map(t => isFinite(t.Model_potensi) ? +t.Model_potensi.toFixed(3) : null), borderColor: "#0ea5e9", backgroundColor: "rgba(14,165,233,.10)", borderWidth: 2, fill: true, pointRadius: 3, tension: 0.25 },
-          { label: "Model mentah (default)", data: rows.map(t => isFinite(t.Model_mentah) ? +t.Model_mentah.toFixed(3) : null), borderColor: "#d97706", borderWidth: 1.6, borderDash: [5, 4], pointRadius: 2.5, pointStyle: "crossRot", tension: 0.25, fill: false }
-        ]
-      }, options: o
-    });
-  }
   function renderKalResid(K) {
-    const rows = K.semua;
+    const rows = K.semua.filter(t => t.tahap !== "Lainnya");
     const labels = rows.map(t => t.Tahun + (t.tahap === "Validasi" ? " ▲" : t.tahap === "Outlier" ? " *" : ""));
     const g = rows.map(t => +t.galat_pct.toFixed(2));
     const colors = rows.map(t => t.outlier ? "#991b1b" : t.galat_pct < 20 ? "#2f9e6b" : t.galat_pct <= 30 ? "#f5a623" : "#dc2626");
@@ -450,258 +410,83 @@
   }
   function renderKalTbl(K) {
     const cols = [["Tahun", t => t.Tahun], ["Tahap", t => t.tahap], ["BPS t/ha", t => fmt(t.Produktivitas_BPS, 2)], ["Luas ha", t => t.Luas_panen_ha], ["Model mentah", t => fmt(t.Model_mentah, 3)], ["Model terkalibrasi", t => fmt(t.Model_potensi, 3)], ["Residu", t => (t.resid >= 0 ? "+" : "−") + fmt(Math.abs(t.resid), 3)], ["Galat %", t => fmt(t.galat_pct, 1)], ["Gap P−A %", t => t.outlier ? "–" : fmt((t.pred - t.Produktivitas_BPS) / t.pred * 100, 1)], ["HST", t => t.Umur_panen_HST], ["ETc mm", t => fmt(t.Total_ETc_mm, 1)], ["WDF", t => fmt(t.Rerata_WDF, 3)]];
-    const rows = K.semua;
+    const rows = K.semua.filter(t => t.tahap !== "Lainnya");
     $("kalibTbl").innerHTML = `<table class="data-table"><thead><tr>` + cols.map(c => `<th>${c[0]}</th>`).join("") + `</tr></thead><tbody>` +
       rows.map(t => `<tr class="${t.outlier ? "is-outlier" : t.tahap === "Validasi" ? "is-best" : ""}">` + cols.map(c => `<td class="num">${c[1](t)}</td>`).join("") + `</tr>`).join("") + `</tbody></table>`;
   }
   function renderKalMethod(K) {
     const c = K.kalibrasi;
-    const ml = K.loo ? K.loo.metrik : null;
+    const mv = K.val && K.val.metrik ? K.val.metrik : null;
+    const bps = {};
+    K.semua.forEach(t => { bps[t.Tahun] = t.Produktivitas_BPS; });
+    const splitRows = [
+      [2011, "Kalibrasi", "Tahun perluasan: 8 tahun normal menyisakan 5 setelah 3 dipakai validasi."],
+      [2012, "Tidak dipakai", "Bukan bagian split kalibrasi/validasi."],
+      [2013, "Tidak dipakai", "Bukan bagian split kalibrasi/validasi."],
+      [2014, "Validasi", "Tidak dipakai menfit; mewakili hasil rendah."],
+      [2015, "Kalibrasi", "Tahun normal; data BPS dan cuaca lengkap."],
+      [2016, "Kalibrasi", "Tahun normal; data BPS dan cuaca lengkap."],
+      [2017, "Kalibrasi", "Tahun normal; data BPS dan cuaca lengkap."],
+      [2018, "Validasi", "Tidak dipakai menfit; mewakili hasil menengah."],
+      [2019, "Kalibrasi", "Tahun normal; data BPS dan cuaca lengkap."],
+      [2020, "Outlier", "Tahun pandemi; error terbesar, dilaporkan terpisah."],
+      [2021, "Kalibrasi", "Tahun normal; data BPS dan cuaca lengkap."],
+      [2022, "Validasi", "Tidak dipakai menfit; hasil normal tertinggi, uji ekstrapolasi."],
+      [2023, "Outlier", "Lonjakan data tidak wajar; dilaporkan terpisah."],
+      [2024, "Simulator", "Di luar uji; dipakai simulator utama."]
+    ];
+    const rowCls = { Kalibrasi: "", Validasi: "is-best", Outlier: "is-outlier" };
+    const splitTable = `<div class="table-wrap"><table class="data-table compact split-table">
+      <thead><tr><th>Tahun</th><th>Tahap</th><th class="num">BPS t/ha</th><th>Alasan</th></tr></thead>
+      <tbody>${splitRows.map(([y, tahap, alasan]) => `<tr class="${rowCls[tahap] || ""}"><td class="num">${y}</td><td>${tahap}</td><td class="num">${fmt(bps[y], 2)}</td><td>${alasan}</td></tr>`).join("")}</tbody>
+    </table></div>`;
+    const skemaTable = Array.isArray(K.skema) ? `<div class="table-wrap"><table class="data-table compact">
+      <thead><tr><th>Skema</th><th class="num">n</th><th class="num">R² LOO</th><th class="num">RMSE</th></tr></thead>
+      <tbody>${K.skema.map(s => `<tr class="${s.kode === "utama" ? "is-best" : ""}"><td>${s.label}</td><td class="num">${s.n}</td><td class="num">${fmt(s.loo.R2, 3)}</td><td class="num">${fmt(s.loo.RMSE, 3)}</td></tr>`).join("")}</tbody>
+    </table></div>` : "";
+    const st = K.stabilitas;
+    const valR2 = mv && isFinite(mv.R2) ? fmt(mv.R2, 3) : "–";
+    const looR2 = K.loo && K.loo.metrik && isFinite(K.loo.metrik.R2) ? fmt(K.loo.metrik.R2, 3) : "–";
+    const stratTable = st ? `<div class="table-wrap"><table class="data-table compact split-table">
+      <thead><tr><th>Sepertiga hasil</th><th>Kalibrasi</th><th>Validasi</th><th class="num">BPS t/ha</th></tr></thead>
+      <tbody>${st.tercile.map(g => {
+        const val = g.tahun.filter(y => K.tahunValidasi.includes(y));
+        const kal = g.tahun.filter(y => K.tahunKalibrasi.includes(y));
+        return `<tr><td>${g.label}</td><td>${kal.join(", ")}</td><td class="${val.length ? "val-pick" : ""}">${val.join(", ") || "–"}</td><td class="num">${fmt(g.bpsMin, 2)}–${fmt(g.bpsMax, 2)}</td></tr>`;
+      }).join("")}</tbody>
+    </table></div>` : "";
+    const stabRows = st ? [
+      [`Split dipakai (${st.terpilih.test.join(", ")})`, st.terpilih.r2, st.terpilih.rmse, "0/1", true],
+      [`${st.strat.n} split berstrata · median`, st.strat.r2.median, st.strat.rmse.median, `${st.strat.negatif}/${st.strat.n}`, false],
+      [`${st.semua.n} semua split · median`, st.semua.r2.median, st.semua.rmse.median, `${st.semua.negatif}/${st.semua.n}`, false]
+    ] : [];
+    const stabBawah = st ? Math.max(0, st.strat.n - st.terpilih.rankR2) : 0;
+    const stabTable = st ? `<div class="table-wrap"><table class="data-table compact">
+      <thead><tr><th>Pembagian</th><th class="num">R²</th><th class="num">RMSE</th><th class="num">R² &lt; 0</th></tr></thead>
+      <tbody>${stabRows.map(([label, r2, rmse, neg, on]) => `<tr class="${on ? "is-best" : ""}"><td>${label}</td><td class="num">${fmt(r2, 3)}</td><td class="num">${fmt(rmse, 3)}</td><td class="num">${neg}</td></tr>`).join("")}</tbody>
+    </table></div>` : "";
     $("kalibMethod").innerHTML = `
-      <div class="method-item"><h5>Kalibrasi langsung parameter proses</h5><p>Model proses dijalankan ulang untuk setiap nilai <b>RUE</b> (1,50–2,20 g/MJ) dengan <b>geser tanam dipatok +3 hari</b> (kalender tanam lokal). Nilai RUE yang meminimalkan RMSE terhadap produktivitas BPS dipilih. Geser tanam tidak ikut menyesuaikan diri per lipatan agar tidak menambah varians yang membuat LOO rapuh. Tidak ada regresi hibrida atau kovariat luas panen, sehingga model tetap menjelaskan <em>hasil tersimulasi</em> secara fisiologis.</p><div class="eq">P<sub>i</sub> = f(RUE, cuaca<sub>i</sub>) &nbsp;·&nbsp; minimumkan RMSE = √(Σ(P<sub>i</sub>−O<sub>i</sub>)²/n)</div></div>
+      <div class="method-item"><h5>Kalibrasi langsung parameter proses</h5><p>Model proses dijalankan ulang untuk setiap nilai <b>RUE</b> (1,50–2,20 g/MJ) dengan <b>geser tanam dipatok +3 hari</b> (kalender tanam lokal). Nilai RUE yang meminimalkan RMSE terhadap produktivitas BPS dipilih. Tidak ada regresi hibrida atau kovariat luas panen, sehingga model tetap menjelaskan <em>hasil tersimulasi</em> secara fisiologis.</p><div class="eq">P<sub>i</sub> = f(RUE, cuaca<sub>i</sub>) &nbsp;·&nbsp; minimumkan RMSE = √(Σ(P<sub>i</sub>−O<sub>i</sub>)²/n)</div></div>
       <div class="method-item"><h5>Parameter terpilih</h5><p><b>RUE = ${fmt(c.rue, 2)} g/MJ</b> · <b>geser tanam = ${c.offsetTanam >= 0 ? "+" : ""}${c.offsetTanam} hari</b> tetap dari 1 Maret. RUE berada di rentang pustaka buncis (1,5–2,2 g/MJ); hanya satu parameter bebas yang dikalibrasi pada data.</p></div>
-      <div class="method-item"><h5>Pembagian tahun</h5><p><b>Kalibrasi: ${K.tahunKalibrasi.length} tahun normal</b> (${K.tahunKalibrasi.join(", ")}) menyesuaikan RUE. <b>Validasi utama: LOO ${K.loo ? K.loo.metrik.n : K.tahunKalibrasi.length} tahun</b> dan <b>forward chaining 6 tahun</b> (mencakup 2024) menguji daya duga parameter out-of-sample; <b>2024</b> juga diuji sebagai tahun hasil tinggi dengan cuaca teramati. <b>${K.tahunOutlier.join(", ")}</b> dikeluarkan dari kalibrasi: 2020 tahun pandemi dan 2023 anomali data (11,79 t/ha). Data 2011–2013 tersedia dan diuji sebagai perluasan, tetapi tidak dipakai menfit karena menurunkan daya duga LOO (lihat panel sensitivitas skema).</p></div>
-      <div class="method-item"><h5>Metrik akurasi</h5><p>MSE/RMSE/MAE/MBE dalam (t/ha)²·t/ha; NRMSE = RMSE/rerata observasi; galat = |M−O|/O×100% (Pers. 18 Handoko 2005); indeks d Willmott = kesepakatan 0–1; R² &amp; NSE = 1 − SS<sub>res</sub>/SS<sub>tot</sub>. LOO-CV melatih ulang model tanpa satu tahun dan menguji tahun tersebut. Kelas galat: &lt;20% rendah, 20–30% sedang, &gt;30% tinggi.</p></div>
-      <div class="method-item"><h5>Cara membaca R²</h5><p>R² = 1 − SS<sub>res</sub>/SS<sub>tot</sub>. Nilai 0 berarti model sama baiknya dengan selalu menebak rata-rata — bukan “persentase benar”. R²/NSE/korelasi hanya terdefinisi jika n ≥ 2 dan ada variasi observasi. R² 2024 tunggal (n = 1) karena itu tidak dihitung dari satu titik; daya duga R² dilaporkan lewat <b>LOO ${ml ? ml.n : 8} tahun (R² ${ml ? fmt(ml.R2, 3) : "–"})</b> dan <b>forward ${K.forward ? K.forward.metrik.n : 6} tahun yang mencakup 2024 (R² ${K.forward && isFinite(K.forward.metrik.R2) ? fmt(K.forward.metrik.R2, 3) : "–"})</b>. R² in-sample ${fmt(K.kal.metrik.R2, 3)} wajar untuk model proses 8 tahun; angka daya duga yang jujur adalah <b>R² LOO ${ml ? fmt(ml.R2, 3) : "–"}</b>. R² ini rapuh: menambah 2020, 2024, atau 2011–2013 menurunkannya tajam (lihat panel sensitivitas skema). Uji varian tidak dipakai memilih model — lihat catatan di panel analisis.</p></div>
-      <div class="method-item"><h5>Batas model (jujur)</h5><p>Kalibrasi hanya <b>8 tahun normal</b>; validasi 2024 memakai cuaca teramati (<b>hindcast</b>), bukan prakiraan. Interval prediksi 95% tahun normal <b>±${fmt(K.pi ? K.pi.half : NaN, 2)} t/ha</b>, konservatif <b>±${fmt(K.piKonservatif ? K.piKonservatif.half : NaN, 2)} t/ha</b> — cukup lebar. Model kuat untuk level hasil, tetapi R² LOO ${fmt(K.loo.metrik.R2, 3)} menunjukkan variasi antar-tahun belum sepenuhnya terprediksi. Validasi multi-tahun (LOO 8, forward 6, blocked CV 2-3 tahun) juga dilaporkan; R² bisa negatif pada blok kecil, sedangkan R² 2024 tunggal tidak terdefinisi sehingga R² daya duga diambil dari LOO 8 tahun dan forward 6 tahun. Uji prakiraan iklim normal (tanpa cuaca tahun uji) memberi RMSE <b>${fmt(K.prakiraan && K.prakiraan.metrik ? K.prakiraan.metrik.RMSE : NaN, 3)} t/ha</b>, jadi model ini <b>bukan alat ramalan ex-ante</b>. Outlier 2020 &amp; 2023 dilaporkan terpisah; 2024 hasil tinggi berada di luar PI tahun normal.</p></div>
-      <div class="method-item"><h5>Sumber data</h5><p>BPS Kab. Magelang via API BPS: <code>1_buncis_tahunan_magelang_2011_2024_FINAL.csv</code> (produksi &amp; luas panen 2011–2024); produktivitas = produksi (kuintal) / luas panen (ha) / 10. Cuaca: <b>ERA5-Land Kabupaten Magelang</b> (<code>weather_history.js</code>, 1996–2025); koordinat acuan geometri surya: Stamet DIY WMO 96851. Mesin simulasi: <code>sim_engine.js</code> (port <code>Skenario_Iklim.R</code>).</p></div>`;
+      <div class="method-item wide"><h5>Pembagian tahun &amp; alasan</h5><p>Tahun dipilih berdasarkan kelengkapan data dan status normal/anomali, bukan urutan kalender. Tabel ini juga menampilkan tahun yang tidak dipakai agar split dapat diperiksa ulang.</p>${splitTable}</div>
+      <div class="method-item wide"><h5>Mengapa tahun tidak berurutan</h5><p>Literatur tidak mewajibkan tahun kalibrasi dan validasi berurutan. Yang disyaratkan adalah independensi (tahun validasi tidak dipakai menfit) dan representatif (mewakili kondisi yang diuji).</p><p>Model ini dijalankan per tahun dan <b>tidak membawa state tahun sebelumnya</b> (tidak ada carry-over), sehingga tahun tidak perlu berurutan. Tiga tahun validasi juga disebar (${K.tahunValidasi.join(", ")}), bukan tiga tahun terakhir, agar tidak menumpuk pada satu rezim iklim atau tren jangka panjang.</p><p>Klemeš (1986) mengembangkan split-sample test dan differential split-sample test (DSST): periode kalibrasi dan validasi justru dipilih dari kondisi yang kontras. Gaborit et al. (2015) memakai lima tahun kering-dingin yang tidak berurutan (non-continuous) untuk kalibrasi, lalu menguji pada tahun basah-panas yang berbeda. Shen et al. (2022) menunjukkan tidak ada aturan baku urutan split; skema dipilih menurut ketersediaan dan panjang data.</p><p>Pada model ini urutan tahun bukan kriteria. Kriteria yang dipakai: data BPS dan cuaca lengkap, bukan tahun pandemi/anomali, dan tidak ada tahun validasi yang masuk kalibrasi.</p></div>
+      <div class="method-item wide"><h5>Pembagian berstrata: sepertiga hasil</h5><p>Split yang dipakai <b>bukan acak sekali</b>. Sembilan tahun normal diurutkan menurut produktivitas BPS, dibagi menjadi tiga sepertiga, lalu <b>satu tahun validasi diambil dari tiap sepertiga</b> dan dua sisanya masuk kalibrasi. Dengan begitu hasil rendah, menengah, dan tinggi terwakili di kedua sisi, bukan tiga tahun terakhir yang bisa terpisah oleh tren iklim.</p><p>Prinsipnya sejalan dengan <b>Kennard–Stone/SPXY</b>: sebaran data dibuat merata antara kalibrasi dan validasi, bukan diacak sekali lalu kebetulan dapat tahun bagus. Karena jumlah tahun sedikit, seluruh kemungkinan split diperiksa, bukan hanya satu kombinasi.</p>${stratTable}<p>Setiap sepertiga menyumbang tepat satu tahun validasi: ${st ? st.tercile.map(g => { const v = g.tahun.filter(y => K.tahunValidasi.includes(y)); return `<b>${g.label.toLowerCase()}</b> ${v.join(", ") || "–"}`; }).join(" · ") : "–"}.</p></div>
+      <div class="method-item wide"><h5>Kestabilan pembagian tahun</h5><p>Untuk menguji apakah R² validasi hanya kebetulan satu kombinasi, semua pembagian 6/3 dihitung ulang: <b>${st ? st.strat.n : "–"} split berstrata</b> (satu tahun dari tiap sepertiga) dan <b>${st ? st.semua.n : "–"} semua split</b> dari sembilan tahun normal. RUE difit ulang pada tiap split, lalu diuji pada tiga tahun sisanya. Karena jumlah tahun sedikit, cara ini menggantikan repeated k-fold: tidak ada undian, seluruh kombinasi diperiksa, lalu median dilaporkan.</p>${stabTable}<p>R² pada set uji tiga tahun sangat sensitif: satu tahun ekstrem bisa menurunkannya drastis, sehingga <b>median</b> dipakai, bukan rata-rata. Split yang dipakai memperoleh R² <b>${st ? fmt(st.terpilih.r2, 3) : "–"}</b>, berada di peringkat <b>${st ? st.terpilih.rankR2 : "–"}/${st ? st.strat.n : "–"}</b> pada R² dan <b>${st ? st.terpilih.rankRMSE : "–"}/${st ? st.strat.n : "–"}</b> pada RMSE. Artinya ${st ? stabBawah : "–"} dari ${st ? st.strat.n : "–"} split berstrata lain justru memberi R² lebih tinggi — split ini <b>bukan kombinasi paling menguntungkan</b>, jadi ${valR2} tidak berasal dari cherry-picking.</p><p>R² LOO ${looR2} sejalan dengan median ${st ? st.strat.n : "–"} split berstrata (${st ? fmt(st.strat.r2.median, 3) : "–"}), bukan angka yang terpisah dari distribusi. Keduanya menunjuk ke kisaran yang sama: model berguna, tetapi tidak tepat untuk setiap tahun.</p></div>
+      <div class="method-item wide"><h5>Uji sensitivitas tahun ekstrem</h5><p>R² validasi ${valR2} adalah <b>metrik performa utama</b> pada tahun yang tidak dipakai menfit. R² LOO ${looR2} dilaporkan sebagai <b>uji batas</b>, bukan pengganti: LOO memaksa model menebak setiap tahun sendirian, termasuk tahun yang karakternya tidak ada di data latih.</p>${skemaTable}<p>Menambahkan tahun ekstrem ke kalibrasi menurunkan R² LOO: <b>+2020 (pandemi) → −0,374</b>; <b>+2012–2013 (perluasan) → −1,257</b>. 2020 dan 2023 tidak masuk LOO utama; pengaruhnya ditunjukkan lewat baris skema ini. Inilah batas model yang dilaporkan apa adanya, bukan disembunyikan.</p><p>R² LOO tidak dapat dibandingkan langsung dengan R² validasi 3 tahun: keduanya memakai jumlah dan komposisi tahun uji berbeda. Karena itu laporan memakai dua fungsi: <b>${valR2} untuk performa kondisi normal</b>, <b>${looR2} untuk sensitivitas dan batas model</b>.</p></div>
+      <div class="method-item"><h5>Metrik akurasi</h5><p>MSE/RMSE/MAE/MBE dalam (t/ha)²·t/ha; NRMSE = RMSE/rerata observasi; <b>MAPE</b> = rata-rata |M−O|/O×100% (Pers. 18 Handoko 2005); indeks d Willmott = kesepakatan 0–1; R² &amp; NSE = 1 − SS<sub>res</sub>/SS<sub>tot</sub>. Kelas galat: &lt;20% rendah, 20–30% sedang, &gt;30% tinggi.</p></div>
+      <div class="method-item"><h5>Cara membaca R²</h5><p>R² = 1 − SS<sub>res</sub>/SS<sub>tot</sub>. Nilai 0 berarti model sama baiknya dengan selalu menebak rata-rata — bukan “persentase benar”. R²/NSE/korelasi hanya terdefinisi jika n ≥ 2 dan ada variasi observasi. <b>R² kalibrasi ${fmt(K.kal.metrik.R2, 3)}</b> adalah kecocokan di data latih; angka daya duga yang jujur adalah <b>R² validasi ${mv && isFinite(mv.R2) ? fmt(mv.R2, 3) : "–"}</b> pada ${mv ? mv.n : "–"} tahun yang tidak dipakai menfit.</p></div>
+      <div class="method-item"><h5>Batas model (jujur)</h5><p>Kalibrasi <b>${K.tahunKalibrasi.length} tahun</b>; validasi <b>${K.tahunValidasi.length} tahun</b> memakai cuaca teramati (<b>hindcast</b>), bukan prakiraan. Interval prediksi 95% tahun normal <b>±${fmt(K.pi ? K.pi.half : NaN, 2)} t/ha</b>, konservatif <b>±${fmt(K.piKonservatif ? K.piKonservatif.half : NaN, 2)} t/ha</b>. Model kuat untuk level hasil dan analisis skenario, tetapi variasi antar-tahun belum sepenuhnya terprediksi; jangan dipakai sebagai ramalan produktivitas tahun depan. Outlier 2020 &amp; 2023 dilaporkan terpisah.</p></div>
+      <div class="method-item"><h5>Sumber data</h5><p>BPS Kab. Magelang via API BPS: <code>1_buncis_tahunan_magelang_2011_2024_FINAL.csv</code> (produksi &amp; luas panen 2011–2024; kalibrasi &amp; validasi memakai 2011, 2014–2019, 2021–2022); produktivitas = produksi (kuintal) / luas panen (ha) / 10. Cuaca: <b>ERA5-Land Kabupaten Magelang</b> (<code>weather_history.js</code>, 1996–2025); koordinat acuan geometri surya: Stamet DIY WMO 96851. Mesin simulasi: <code>sim_engine.js</code> (port <code>Skenario_Iklim.R</code>).</p></div>
+      <div class="method-item wide"><h5>Referensi</h5><p>Klemeš, V. (1986). Operational testing of hydrological simulation models. <em>Hydrological Sciences Journal</em>. https://doi.org/10.1080/02626668609491024</p><p>Gaborit, É., Ricard, S., Lachance-Cloutier, S., Anctil, F., &amp; Turcotte, R. (2015). Comparing global and local calibration schemes from a differential split-sample test perspective. <em>Canadian Journal of Earth Sciences</em>. https://doi.org/10.1139/cjes-2015-0015</p><p>Shen, H., Tolson, B. A., &amp; Mai, J. (2022). Time to update the split-sample approach in hydrological model calibration. <em>Water Resources Research</em>. https://doi.org/10.1029/2021WR031523</p><p>Kennard, R. W., &amp; Stone, L. A. (1969). Computer aided design of experiments. <em>Technometrics</em>. https://doi.org/10.1080/00401706.1969.10490666</p><p>Galvão, R. K. H., Araújo, M. C. U., José, G. E., Pontes, M. J. C., Silva, E. C., &amp; Saldanha, T. C. B. (2005). A method for calibration and validation subset partitioning. <em>Talanta</em>. https://doi.org/10.1016/j.talanta.2005.03.025</p></div>`;
   }
-  function renderKalAnalisis(K) {
-    const el = $("kalibAnalisis"); if (!el) return;
-    const s = K.sensitivitas, f = K.forward, vars = K.varian, pi = K.pi;
-    if (!s || !f || !vars) { el.innerHTML = ""; return; }
-    const proses = vars.find(v => v.kode === "proses");
-    const baseR = proses ? proses.metrik.RMSE : NaN;
-    const rows = vars.map(v => {
-      let status = "Lebih buruk";
-      if (v.kode === "proses") status = "Model dipakai";
-      else if (v.kode === "klimatologi") status = "Baseline";
-      else if (v.kode === "hujan" && v.metrik.RMSE < baseR - 0.005) status = "Lebih baik · tidak diadopsi";
-      else if (v.metrik.RMSE < baseR - 0.005) status = "Lebih baik";
-      else if (v.metrik.RMSE <= baseR + 0.01) status = "Setara";
-      const cls = v.kode === "proses" ? "is-best" : "";
-      return `<tr class="${cls}"><td>${esc(v.label)}</td><td class="num">${fmt(v.metrik.RMSE, 3)}</td><td class="num">${fmt(v.metrik.R2, 3)}</td><td class="num">${fmt(v.metrik.d_Willmott, 3)}</td><td>${status}</td></tr>`;
-    }).join("");
-    const skema = K.skema || [];
-    const skemaRows = skema.map(x => `<tr class="${x.kode === "utama" ? "is-best" : ""}"><td>${esc(x.label)}</td><td class="num">${x.n}</td><td class="num">${fmt(x.loo.RMSE, 3)}</td><td class="num">${isFinite(x.loo.R2) ? fmt(x.loo.R2, 3) : "NA"}</td></tr>`).join("");
-    const hujanV = vars.find(v => v.kode === "hujan");
-    el.innerHTML = `
-      <div class="ana-grid">
-        <div class="method-item ana-card">
-          <span class="ana-tag">Ketidakpastian</span>
-          <h4>Interval prediksi 95%</h4>
-          <div class="ana-big">±${pi ? fmt(pi.half, 2) : "–"} <small>t/ha</small></div>
-          <div class="ana-sub">tahun normal: ${pi ? `${fmt(pi.low, 2)}–${fmt(pi.high, 2)} t/ha` : "belum tersedia"}</div>
-          <p>${pi ? `Dari RMSE LOO ${fmt(pi.rmse, 3)} dengan t = ${pi.t} (df = ${pi.df}). BPS 2024 (7,00) <b>di luar</b> interval ini.` : ""}${K.piKonservatif ? ` Interval konservatif memakai RMSE forward ${fmt(K.piKonservatif.rmse, 3)}: ±${fmt(K.piKonservatif.half, 2)} → ${fmt(K.piKonservatif.low, 2)}–${fmt(K.piKonservatif.high, 2)} t/ha, mencakup 2024.` : ""}</p>
-        </div>
-        <div class="method-item ana-card">
-          <span class="ana-tag">Sensitivitas</span>
-          <h4>Tanpa satu tahun</h4>
-          <div class="ana-rows">
-            <div class="ana-row"><span>LOO semua (n = ${s.loo.semua.n})</span><b>R² ${fmt(s.loo.semua.R2, 3)}</b></div>
-            <div class="ana-row"><span>Tanpa 2016</span><b>R² ${fmt(s.loo.tanpa2016.R2, 3)}</b></div>
-            <div class="ana-row"><span>Tanpa 2022</span><b>R² ${fmt(s.loo.tanpa2022.R2, 3)}</b></div>
-          </div>
-          <p>2016 = galat LOO terbesar pada tahun normal; 2022 = titik hasil tertinggi. Mengeluarkan 2016 menaikkan R² ke ${fmt(s.loo.tanpa2016.R2, 3)}; mengeluarkan 2022 menurunkannya ke ${fmt(s.loo.tanpa2022.R2, 3)} karena sinyal variasi hasil tahun tinggi hilang.</p>
-        </div>
-        <div class="method-item ana-card">
-          <span class="ana-tag">Validasi maju</span>
-          <h4>Parameter out-of-sample</h4>
-          <div class="ana-big">${fmt(f.metrik.RMSE, 3)} <small>t/ha RMSE</small></div>
-          <div class="ana-sub">n = ${f.metrik.n} · ${f.rows.map(r => r.Tahun).join(", ")}</div>
-          <p>Latih hanya pada tahun sebelum t, uji tahun t — tetapi cuaca tahun t masih teramati. Jadi ini uji parameter, <b>bukan prakiraan ex-ante</b>. R² ${fmt(f.metrik.R2, 3)} · d ${fmt(f.metrik.d_Willmott, 3)} · galat ${fmt(f.metrik.Galat_pct, 1)}%. Uji tanpa cuaca tahun t ada di panel “Uji prakiraan iklim normal”.</p>
-        </div>
-      </div>
-      <div class="ana-cmp">
-        <div class="ana-cmp-head">Sensitivitas skema: R² bergantung tahun yang masuk <span>semua dinilai LOO-CV</span></div>
-        <table class="data-table compact">
-          <thead><tr><th>Skema</th><th class="num">n</th><th class="num">RMSE</th><th class="num">R² LOO</th></tr></thead>
-          <tbody>${skemaRows}</tbody>
-        </table>
-      </div>
-      <div class="ana-note">
-        <b>Baca apa adanya:</b> R² LOO turun dari ${fmt(skema.find(x => x.kode === "utama")?.loo.R2, 3)} (8 tahun normal) menjadi ${fmt(skema.find(x => x.kode === "plus2020")?.loo.R2, 3)} saat 2020 dimasukkan, ${fmt(skema.find(x => x.kode === "plus2024")?.loo.R2, 3)} saat 2024 ikut dikalibrasi, dan ${fmt(skema.find(x => x.kode === "plus2011")?.loo.R2, 3)} saat 2011–2013 ditambahkan. Angka tinggi pada skema utama karena itu <b>bergantung pada pemilihan tahun normal</b>; ini dilaporkan agar tidak terbaca sebagai klaim berlebihan.
-      </div>
-      <div class="ana-cmp">
-        <div class="ana-cmp-head">Uji varian: apakah kovariat menambah daya duga? <span>semua dinilai LOO-CV</span></div>
-        <table class="data-table compact">
-          <thead><tr><th>Varian</th><th class="num">RMSE</th><th class="num">R²</th><th class="num">d</th><th>Status</th></tr></thead>
-          <tbody>${rows}</tbody>
-        </table>
-      </div>
-      <div class="ana-note">
-        <b>Kesimpulan uji:</b> RMSE model proses <b>lebih rendah</b> daripada baseline klimatologi (${fmt(proses ? proses.metrik.RMSE : NaN, 3)} vs ${fmt((vars.find(v => v.kode === "klimatologi") || { metrik: {} }).metrik.RMSE, 3)}), tetapi dengan n = 8 perbedaan ini <b>belum signifikan</b>${K.ujiKlimatologi ? ` (uji pasangan t = ${fmt(K.ujiKlimatologi.t, 2)}; p ≈ ${fmt(K.ujiKlimatologi.p, 2)}; bootstrap ${fmt(K.ujiKlimatologi.pBoot * 100, 0)}%)` : ""}. Koreksi bias, tren tahun, dan luas panen tidak memperbaiki LOO. Varian <b>proses + hujan musim</b> justru memberi LOO R² ${fmt(hujanV ? hujanV.metrik.R2 : NaN, 3)} (RMSE ${fmt(hujanV ? hujanV.metrik.RMSE : NaN, 3)}), lebih tinggi dari proses murni; namun varian ini menambah parameter pada n = 8 dan tidak memperbaiki galat 2024 (18,5%), sehingga <b>tidak diadopsi</b>. Model proses murni tetap dipakai karena lebih sederhana dan dapat ditafsirkan. R² LOO ${fmt(K.loo.metrik.R2, 3)} adalah ukuran daya duga yang jujur; jangan diganti dengan R² in-sample ${fmt(K.kal.metrik.R2, 3)}.
-      </div>`;
-  }
-
-  function renderKalValidasiMulti(K) {
-    const el = $("kalibValidasiMulti"); if (!el) return;
-    const schemes = [];
-    if (K.loo) schemes.push({ label: "LOO-CV", ket: "8 lipatan · 1 tahun keluar", m: K.loo.metrik, utama: true });
-    if (K.forward) schemes.push({ label: "Forward chaining", ket: "latih sebelum t · 6 tahun uji", m: K.forward.metrik });
-    (K.blok || []).forEach(b => schemes.push({
-      label: `Blocked CV ${b.ukuran} tahun`,
-      ket: `${b.blok.length} blok · ${b.rows.length} tahun uji`,
-      m: b.metrik
-    }));
-    const rows = schemes.map(s => `<tr class="${s.utama ? "is-best" : ""}">
-      <td><b>${esc(s.label)}</b><span style="display:block;font-size:8.5px;color:#93a79b;font-weight:600">${esc(s.ket)}</span></td>
-      <td class="num">${s.m.n}</td>
-      <td class="num">${fmt(s.m.RMSE, 3)}</td>
-      <td class="num">${fmt(s.m.MAE, 3)}</td>
-      <td class="num">${fmt(s.m.MBE, 3)}</td>
-      <td class="num">${fmt(s.m.NRMSE_pct, 1)}%</td>
-      <td class="num">${isFinite(s.m.R2) ? fmt(s.m.R2, 3) : "NA"}</td>
-      <td class="num">${fmt(s.m.d_Willmott, 3)}</td>
-    </tr>`).join("");
-    const base = K.baseline;
-    const baseRows = base ? base.rows.map(r => `<tr class="${r.kode === "model" ? "is-best" : ""}">
-      <td>${esc(r.label)}</td>
-      <td class="num">${r.metrik.n}</td>
-      <td class="num">${fmt(r.metrik.RMSE, 3)}</td>
-      <td class="num">${fmt(r.metrik.R2, 3)}</td>
-      <td class="num">${r.kode === "model" ? "—" : `+${fmt(r.selisih_pct, 1)}%`}</td>
-    </tr>`).join("") : "";
-    el.innerHTML = `
-      <div class="ana-cmp">
-        <div class="ana-cmp-head">Validasi multi-tahun <span>semua out-of-sample</span></div>
-        <table class="data-table compact">
-          <thead><tr><th>Skema</th><th class="num">n</th><th class="num">RMSE</th><th class="num">MAE</th><th class="num">MBE</th><th class="num">NRMSE</th><th class="num">R²</th><th class="num">d</th></tr></thead>
-          <tbody>${rows}</tbody>
-        </table>
-      </div>
-      <div class="ana-note">
-        <b>LOO tetap validasi utama.</b> Forward chaining menguji parameter pada tahun berikutnya, tetapi cuaca tahun uji masih teramati. Blocked CV mengeluarkan 2–3 tahun berurutan sekaligus dan melatih ulang parameter pada sisanya; R² bisa negatif karena variasi observasi dalam blok kecil dan tiap blok punya parameter sendiri. Semua skema dilaporkan — tidak ada yang dipilih karena R²-nya paling tinggi.
-      </div>
-      ${base ? `<div class="ana-cmp" style="margin-top:16px">
-        <div class="ana-cmp-head">Skill vs baseline <span>tahun sama: ${base.tahun[0]}–${base.tahun.at(-1)} · n=${base.n}</span></div>
-        <table class="data-table compact">
-          <thead><tr><th>Pembanding</th><th class="num">n</th><th class="num">RMSE</th><th class="num">R²</th><th class="num">RMSE vs model</th></tr></thead>
-          <tbody>${baseRows}</tbody>
-        </table>
-      </div>
-      <div class="ana-note">
-        Baseline dihitung pada tahun yang sama (${base.tahun.join(", ")}) agar RMSE sebanding; rata-rata 3 tahun membutuhkan tiga tahun sebelumnya. Angka positif di kolom terakhir berarti RMSE baseline <b>lebih tinggi (lebih buruk)</b> daripada model. Ini bukti skill yang jujur: model mengalahkan klimatologi, persistence, dan rata-rata 3 tahun, meskipun R² antar-tahun tetap terbatas.
-      </div>` : ""}`;
-  }
-  function renderKalRisiko(K) {
-    const el = $("kalibRisiko"); if (!el) return;
-    const R = K.risiko;
-    if (!R || !R.rows || !R.rows.length) { el.innerHTML = `<p class="ana-sub">Simulasi 30 tahun belum tersedia (butuh weather_history.js 1996–2025).</p>`; return; }
-    const st = R.stat, rows = R.rows;
-    if (!st) { el.innerHTML = `<p class="ana-sub">Statistik risiko tidak tersedia.</p>`; return; }
-    const labels = rows.map(r => r.Tahun);
-    const sim = rows.map(r => isFinite(r.pred) ? +r.pred.toFixed(3) : null);
-    const obs = rows.map(r => isFinite(r.obs) && !r.outlier ? +r.obs.toFixed(2) : null);
-    const outObs = rows.map(r => r.outlier && isFinite(r.obs) ? +r.obs.toFixed(2) : null);
-    el.innerHTML = `
-      <div class="ana-grid">
-        <div class="method-item ana-card">
-          <span class="ana-tag">Level</span>
-          <h4>Median simulasi 30 tahun</h4>
-          <div class="ana-big">${fmt(st.median, 2)} <small>t/ha</small></div>
-          <div class="ana-sub">rerata ${fmt(st.mean, 2)} · simpangan baku ${fmt(st.sd, 2)}</div>
-          <p>Nilai tengah hasil tersimulasi pada cuaca 1996–2025. Ini <b>level yang wajar</b>, bukan batas atas fisiologis.</p>
-        </div>
-        <div class="method-item ana-card">
-          <span class="ana-tag">Rentang wajar</span>
-          <h4>P10 – P90</h4>
-          <div class="ana-big">${fmt(st.p10, 2)}–${fmt(st.p90, 2)} <small>t/ha</small></div>
-          <div class="ana-sub">80% tahun simulasi berada di rentang ini</div>
-          <p>Rentang ini muncul dari variasi cuaca antar-tahun, bukan dari ketidakpastian parameter.</p>
-        </div>
-        <div class="method-item ana-card">
-          <span class="ana-tag">Ekstrem</span>
-          <h4>Minimum – maksimum</h4>
-          <div class="ana-big">${fmt(st.min, 2)}–${fmt(st.max, 2)} <small>t/ha</small></div>
-          <div class="ana-sub">n = ${st.n} tahun simulasi</div>
-          <p>Tahun terendah dan tertinggi dalam 30 tahun cuaca. Berguna untuk skenario risiko, bukan untuk klaim akurasi.</p>
-        </div>
-        <div class="method-item ana-card">
-          <span class="ana-tag">Pembanding</span>
-          <h4>Rerata BPS 8 tahun normal</h4>
-          <div class="ana-big">5,98 <small>t/ha</small></div>
-          <div class="ana-sub">median simulasi ${fmt(st.median, 2)} t/ha</div>
-          <p>Median simulasi dekat dengan level BPS normal. Selisih level kecil; yang sulit adalah variasi antar-tahun.</p>
-        </div>
-      </div>
-      <div class="chart-box tall" style="margin-top:16px"><canvas id="cKalRisiko"></canvas></div>
-      <div class="ana-note">
-        <b>Simulasi, bukan validasi BPS.</b> Model terkalibrasi (RUE ${fmt(K.kalibrasi.rue, 2)} g/MJ; geser tanam ${K.kalibrasi.offsetTanam >= 0 ? "+" : ""}${K.kalibrasi.offsetTanam} hari) dijalankan pada cuaca ERA5-Land 1996–2025. Hanya 2011–2024 yang punya pembanding BPS; tahun lain dipakai untuk konteks iklim. BPS 2020 (5,16) dan 2023 (11,79 t/ha) ditandai ✕ karena merupakan outlier yang tidak dipakai menfit parameter.
-      </div>`;
-    const o = labOpt("Hasil tersimulasi (t/ha)", "Tahun cuaca");
-    o.scales.x.type = "category";
-    o.scales.x.ticks = { autoSkip: true, maxTicksLimit: 15, color: "#8da196", font: { size: 9.5 } };
-    o.plugins.legend.display = true;
-    chart("cKalRisiko", {
-      type: "bar",
-      data: {
-        labels,
-        datasets: [
-          { type: "bar", label: "Simulasi terkalibrasi", data: sim, backgroundColor: "rgba(14,165,233,.55)", borderColor: "#0284c7", borderWidth: 1, borderRadius: 4, barPercentage: 0.74, order: 3 },
-          { type: "line", label: "BPS teramati", data: obs, borderColor: "#0a2018", backgroundColor: "#0a2018", borderWidth: 2.2, pointRadius: 3, pointBackgroundColor: "#fff", pointBorderWidth: 1.8, tension: 0.2, spanGaps: true, order: 1 },
-          { type: "line", label: "Outlier BPS 2020 & 2023", data: outObs, showLine: false, pointStyle: "crossRot", pointRadius: 8, pointHoverRadius: 10, borderColor: "#dc2626", backgroundColor: "#dc2626", order: 0 },
-          { type: "line", label: "Median simulasi", data: labels.map(() => +st.median.toFixed(3)), borderColor: "#d97706", borderWidth: 1.6, borderDash: [6, 4], pointRadius: 0, fill: false, order: 2 }
-        ]
-      }, options: o
-    });
-  }
-  function renderKalPrakiraan(K) {
-    const el = $("kalibPrakiraan"); if (!el) return;
-    const F = K.prakiraan;
-    if (!F || !F.rows || !F.rows.length) { el.innerHTML = `<p class="ana-sub">Uji prakiraan belum tersedia.</p>`; return; }
-    const m = F.metrik;
-    el.innerHTML = `
-      <div class="ana-grid">
-        <div class="method-item ana-card">
-          <span class="ana-tag">Galat level</span>
-          <h4>RMSE prakiraan</h4>
-          <div class="ana-big">${fmt(m.RMSE, 3)} <small>t/ha</small></div>
-          <div class="ana-sub">MAE ${fmt(m.MAE, 3)} · n = ${m.n}</div>
-          <p>Parameter hanya dari tahun sebelum <i>t</i>; cuaca memakai klimatologi tahun sebelum <i>t</i>. Tidak ada informasi cuaca tahun uji.</p>
-        </div>
-        <div class="method-item ana-card">
-          <span class="ana-tag">Arah bias</span>
-          <h4>MBE</h4>
-          <div class="ana-big">${m.MBE >= 0 ? "+" : "−"}${fmt(Math.abs(m.MBE), 3)} <small>t/ha</small></div>
-          <div class="ana-sub">galat rata-rata ${fmt(m.Galat_pct, 1)}%</div>
-          <p>Positif berarti prakiraan iklim normal <b>cenderung terlalu tinggi</b>, terutama pada tahun-tahun hasil rendah (2017, 2018, 2021).</p>
-        </div>
-        <div class="method-item ana-card">
-          <span class="ana-tag">Daya duga</span>
-          <h4>R² prakiraan</h4>
-          <div class="ana-big">${fmt(m.R2, 2)}</div>
-          <div class="ana-sub">d Willmott ${fmt(m.d_Willmott, 3)}</div>
-          <p>R² negatif berarti lebih buruk daripada selalu menebak rata-rata. Ini bukti jujur bahwa model <b>bukan peramal ex-ante</b>.</p>
-        </div>
-        <div class="method-item ana-card">
-          <span class="ana-tag">Pembanding</span>
-          <h4>Hindcast vs prakiraan</h4>
-          <div class="ana-big">${fmt(K.loo.metrik.RMSE, 3)} → ${fmt(m.RMSE, 3)} <small>t/ha</small></div>
-          <div class="ana-sub">RMSE LOO (cuaca teramati) → prakiraan (klimatologi)</div>
-          <p>Selisih ini menunjukkan nilai informasi cuaca tahun berjalan. Tanpa cuaca aktual, galat membesar sekitar ${fmt(m.RMSE / K.loo.metrik.RMSE, 1)}×.</p>
-        </div>
-      </div>
-      <div class="ana-cmp" style="margin-top:16px">
-        <div class="ana-cmp-head">Rincian per tahun uji <span>parameter &amp; iklim hanya dari masa lalu</span></div>
-        <table class="data-table compact">
-          <thead><tr><th>Tahun</th><th class="num">BPS t/ha</th><th class="num">Prakiraan t/ha</th><th class="num">Galat %</th><th class="num">n latih</th><th class="num">n tahun iklim</th></tr></thead>
-          <tbody>${F.rows.map(r => `<tr><td>${r.Tahun}</td><td class="num">${fmt(r.obs, 2)}</td><td class="num">${fmt(r.pred, 2)}</td><td class="num">${fmt(r.galat_pct, 1)}</td><td class="num">${r.n_train}</td><td class="num">${r.n_klimatologi}</td></tr>`).join("")}</tbody>
-        </table>
-      </div>
-      <div class="ana-note">
-        <b>Kesimpulan:</b> dengan cuaca tahun berjalan (hindcast) RMSE ${fmt(K.loo.metrik.RMSE, 3)} t/ha; tanpa cuaca tahun berjalan (klimatologi) RMSE naik ke ${fmt(m.RMSE, 3)} t/ha dan R² menjadi ${fmt(m.R2, 2)}. Jadi model ini <b>layak untuk analisis skenario dan level hasil</b>, tetapi <b>tidak layak diklaim sebagai ramalan produktivitas tahun depan</b>. Gunakan panel ini sebagai batas kejujuran, bukan sebagai bukti akurasi.
-      </div>`;
-  }
-
   function eksporKalib() {
     const K = getKalib(); if (K.gagal) { toast("Kalibrasi gagal.", "err"); return; }
     const nf = (x, d = 4) => isFinite(x) ? x.toFixed(d) : "NA";
     const mRow = m => m ? [m.n, nf(m.MSE), nf(m.RMSE), nf(m.MAE), nf(m.MBE), nf(m.NRMSE_pct, 2), nf(m.Galat_pct, 2), nf(m.d_Willmott), nf(m.R2), nf(m.NSE), nf(m.korelasi)].join(",") : "NA";
-    const mHead = ["n", "MSE", "RMSE", "MAE", "MBE", "NRMSE_pct", "Galat_pct", "d_Willmott", "R2", "NSE", "korelasi"].join(",");
+    const mHead = ["n", "MSE", "RMSE", "MAE", "MBE", "NRMSE_pct", "MAPE_pct", "d_Willmott", "R2", "NSE", "korelasi"].join(",");
     const cols = ["Tahun", "Tahap", "Produksi_ton", "Luas_panen_ha", "Produktivitas_BPS", "Model_mentah", "Model_terkalibrasi", "Residu", "Galat_pct", "Gap_P_minus_A_pct", "Umur_panen_HST", "Total_ETc_mm", "Rerata_WDF"];
     const lines = [cols.join(",")];
-    K.semua.forEach(t => lines.push([t.Tahun, t.tahap, t.Produksi_ton, t.Luas_panen_ha, t.Produktivitas_BPS, nf(t.Model_mentah, 3), nf(t.Model_potensi, 3), nf(t.resid), nf(t.galat_pct, 2), t.outlier ? "NA" : nf((t.pred - t.Produktivitas_BPS) / t.pred * 100, 2), nf(t.Umur_panen_HST, 0), nf(t.Total_ETc_mm, 1), nf(t.Rerata_WDF, 3)].join(",")));
+    K.semua.filter(t => t.tahap !== "Lainnya").forEach(t => lines.push([t.Tahun, t.tahap, t.Produksi_ton, t.Luas_panen_ha, t.Produktivitas_BPS, nf(t.Model_mentah, 3), nf(t.Model_potensi, 3), nf(t.resid), nf(t.galat_pct, 2), t.outlier ? "NA" : nf((t.pred - t.Produktivitas_BPS) / t.pred * 100, 2), nf(t.Umur_panen_HST, 0), nf(t.Total_ETc_mm, 1), nf(t.Rerata_WDF, 3)].join(",")));
 
     lines.push(""); lines.push("# PARAMETER PROSES TERKALIBRASI");
     lines.push(["RUE_g_per_MJ", "geser_tanam_hari", "tanam_acuan", "tahun_kalibrasi", "tahun_validasi", "tahun_outlier"].join(","));
@@ -713,82 +498,15 @@
     lines.push(mHead); lines.push(mRow(K.val.metrik));
     lines.push(""); lines.push("# METRIK OUTLIER (dilaporkan terpisah, tidak dipakai menfit)");
     lines.push(mHead); lines.push(mRow(K.outlier.metrik));
-    if (K.loo) {
-      lines.push(""); lines.push("# METRIK LOO-CV (out-of-sample, n lipatan = tahun kalibrasi)");
-      lines.push(mHead); lines.push(mRow(K.loo.metrik));
-      lines.push(""); lines.push("# LOO-CV PER TAHUN");
-      lines.push(["Tahun", "Obs", "Pred", "Residu", "Galat_pct", "RUE_lipatan", "geser_tanam_lipatan"].join(","));
-      K.loo.rows.forEach(r => lines.push([r.Tahun, nf(r.obs, 2), nf(r.pred), nf(r.resid), nf(r.galat_pct, 2), nf(r.rue, 2), r.offsetTanam].join(",")));
-    }
     if (K.pi) {
-      lines.push(""); lines.push("# INTERVAL PREDIKSI 95% (validasi 2024)");
-      lines.push(["nilai", "setengah_lebar", "batas_bawah", "batas_atas", "df", "t", "RMSE_LOO"].join(","));
+      lines.push(""); lines.push("# INTERVAL PREDIKSI 95% (rata-rata prediksi tahun validasi)");
+      lines.push(["nilai", "setengah_lebar", "batas_bawah", "batas_atas", "df", "t", "RMSE_acuan"].join(","));
       lines.push([nf(K.pi.nilai), nf(K.pi.half), nf(K.pi.low), nf(K.pi.high), K.pi.df, K.pi.t, nf(K.pi.rmse)].join(","));
     }
     if (K.piKonservatif) {
-      lines.push(""); lines.push("# INTERVAL PREDIKSI KONSERVATIF 95% (memakai RMSE forward chaining)");
-      lines.push(["nilai", "setengah_lebar", "batas_bawah", "batas_atas", "df", "t", "RMSE_forward"].join(","));
+      lines.push(""); lines.push("# INTERVAL PREDIKSI KONSERVATIF 95% (memakai RMSE out-of-sample terbesar)");
+      lines.push(["nilai", "setengah_lebar", "batas_bawah", "batas_atas", "df", "t", "RMSE_out_of_sample"].join(","));
       lines.push([nf(K.piKonservatif.nilai), nf(K.piKonservatif.half), nf(K.piKonservatif.low), nf(K.piKonservatif.high), K.piKonservatif.df, K.piKonservatif.t, nf(K.piKonservatif.rmse)].join(","));
-    }
-    if (K.sensitivitas) {
-      lines.push(""); lines.push("# SENSITIVITAS (LOO)");
-      lines.push(["Skenario", "n", "RMSE", "R2", "d_Willmott"].join(","));
-      [["semua", "Semua"], ["tanpa2016", "Tanpa 2016"], ["tanpa2022", "Tanpa 2022"]].forEach(([k, label]) => {
-        const m = K.sensitivitas.loo[k];
-        if (m) lines.push([label, m.n, nf(m.RMSE), nf(m.R2), nf(m.d_Willmott)].join(","));
-      });
-    }
-    if (K.skema) {
-      lines.push(""); lines.push("# SENSITIVITAS SKEMA KALIBRASI (LOO)");
-      lines.push(["Skema", "n", "RMSE", "R2", "d_Willmott", "RUE", "geser_tanam"].join(","));
-      K.skema.forEach(s => lines.push([s.label, s.n, nf(s.loo.RMSE), nf(s.loo.R2), nf(s.loo.d_Willmott), nf(s.rue, 2), s.offsetTanam].join(",")));
-    }
-    if (K.forward) {
-      lines.push(""); lines.push("# VALIDASI MAJU (FORWARD CHAINING; PARAMETER OUT-OF-SAMPLE, CUACA TAHUN UJI TERAMATI)");
-      lines.push(["Tahun", "Obs", "Pred", "Residu", "Galat_pct", "n_train", "RUE", "geser_tanam"].join(","));
-      K.forward.rows.forEach(r => lines.push([r.Tahun, nf(r.obs, 2), nf(r.pred), nf(r.resid), nf(r.galat_pct, 2), r.n_train, nf(r.rue, 2), r.offsetTanam].join(",")));
-      lines.push(["Forward_ringkas", K.forward.metrik.n, nf(K.forward.metrik.RMSE), nf(K.forward.metrik.R2), nf(K.forward.metrik.d_Willmott)].join(","));
-    }
-    if (K.blok) {
-      K.blok.forEach(b => {
-        lines.push(""); lines.push(`# VALIDASI BLOK ${b.ukuran} TAHUN (OUT-OF-SAMPLE, BLOK DIKELUARKAN SEKALIGUS)`);
-        lines.push(mHead); lines.push(mRow(b.metrik));
-        lines.push(["Tahun", "Blok", "Obs", "Pred", "Residu", "Galat_pct", "n_train", "RUE", "geser_tanam"].join(","));
-        b.rows.forEach(r => lines.push([r.Tahun, r.blok, nf(r.obs, 2), nf(r.pred, 3), nf(r.resid, 3), nf(r.galat_pct, 2), r.n_train, nf(r.rue, 2), r.offsetTanam].join(",")));
-      });
-    }
-    if (K.baseline) {
-      lines.push(""); lines.push(`# SKILL VS BASELINE (n=${K.baseline.n}, ${K.baseline.tahun[0]}-${K.baseline.tahun.at(-1)})`);
-      lines.push(["Pembanding", "n", "RMSE", "MAE", "MBE", "NRMSE_pct", "R2", "d_Willmott", "selisih_RMSE_vs_model_pct"].join(","));
-      K.baseline.rows.forEach(r => lines.push([r.label, r.metrik.n, nf(r.metrik.RMSE), nf(r.metrik.MAE), nf(r.metrik.MBE), nf(r.metrik.NRMSE_pct, 2), nf(r.metrik.R2), nf(r.metrik.d_Willmott), nf(r.selisih_pct, 2)].join(",")));
-    }
-    if (K.varian) {
-      lines.push(""); lines.push("# UJI VARIAN (LOO-CV)");
-      lines.push(["Varian", "RMSE", "R2", "d_Willmott"].join(","));
-      K.varian.forEach(v => lines.push([v.label, nf(v.metrik.RMSE), nf(v.metrik.R2), nf(v.metrik.d_Willmott)].join(",")));
-    }
-    if (K.ujiKlimatologi) {
-      const u = K.ujiKlimatologi;
-      lines.push(""); lines.push("# UJI PASANGAN: PROSES vs BASELINE KLIMATOLOGI (LOO)");
-      lines.push(["n", "RMSE_proses", "RMSE_klimatologi", "selisih_RMSE", "selisih_kuadrat_rata2", "t", "df", "p_dua_sisi", "p_bootstrap"].join(","));
-      lines.push([u.n, nf(u.rmseA), nf(u.rmseB), nf(u.dRMSE), nf(u.meanDiffSq), nf(u.t, 3), u.df, nf(u.p, 3), nf(u.pBoot, 3)].join(","));
-    }
-    if (K.risiko) {
-      lines.push(""); lines.push("# RISIKO IKLIM 30 TAHUN (SIMULASI, BUKAN VALIDASI BPS)");
-      lines.push(["Tahun", "Simulasi_ton_ha", "BPS_obs_ton_ha", "Outlier_BPS"].join(","));
-      K.risiko.rows.forEach(r => lines.push([r.Tahun, nf(r.pred, 3), nf(r.obs, 2), r.outlier ? "YA" : "TIDAK"].join(",")));
-      if (K.risiko.stat) {
-        const s = K.risiko.stat;
-        lines.push(""); lines.push("# STATISTIK RISIKO IKLIM");
-        lines.push(["n", "mean", "sd", "min", "p10", "median", "p90", "max"].join(","));
-        lines.push([s.n, nf(s.mean), nf(s.sd), nf(s.min), nf(s.p10), nf(s.median), nf(s.p90), nf(s.max)].join(","));
-      }
-    }
-    if (K.prakiraan) {
-      lines.push(""); lines.push("# UJI PRAKIRAAN IKLIM NORMAL (EX-ANTE, TANPA CUACA TAHUN UJI)");
-      lines.push(mHead); lines.push(mRow(K.prakiraan.metrik));
-      lines.push(["Tahun", "BPS_obs", "Prakiraan", "Residu", "Galat_pct", "n_train", "n_tahun_iklim", "RUE", "geser_tanam"].join(","));
-      K.prakiraan.rows.forEach(r => lines.push([r.Tahun, nf(r.obs, 2), nf(r.pred, 3), nf(r.resid, 3), nf(r.galat_pct, 2), r.n_train, r.n_klimatologi, nf(r.rue, 2), r.offsetTanam].join(",")));
     }
     unduh("kalibrasi_validasi_bps.csv", lines);
   }

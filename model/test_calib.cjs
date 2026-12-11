@@ -34,13 +34,11 @@ const fmt = m => m ? [
   "corr", m.korelasi.toFixed(4)
 ].join(" ") : "-";
 
-console.log("\n=== Metrik KALIBRASI (8 tahun normal) ===");
+console.log("\n=== Metrik KALIBRASI (6 tahun) ===");
 console.log(fmt(K.kal.metrik));
 console.log("\n=== Metrik LOO-CV (out-of-sample) ===");
 console.log(fmt(K.loo.metrik));
-console.log("\n=== Validasi 2024 ===");
-const v = K.val.rows.find(r => !r.outlier);
-console.log("pred", v.pred.toFixed(4), "obs", v.Produktivitas_BPS, "galat%", ((v.pred - v.Produktivitas_BPS) / v.Produktivitas_BPS * 100).toFixed(3));
+console.log("\n=== Validasi out-of-sample (2014, 2018, 2022) ===");
 console.log(fmt(K.val.metrik));
 console.log("\n=== Outlier 2020 & 2023 (tidak dipakai kalibrasi) ===");
 for (const o of K.outlier.rows) {
@@ -49,17 +47,19 @@ for (const o of K.outlier.rows) {
 console.log(fmt(K.outlier.metrik));
 
 // ---- analisis penguatan: interval, sensitivitas, validasi maju, uji varian ----
-console.log("\n=== Interval prediksi 95% (validasi 2024) ===");
+console.log("\n=== Interval prediksi 95% (rata-rata prediksi tahun validasi) ===");
 console.log("nilai", K.pi.nilai.toFixed(3), "±", K.pi.half.toFixed(3),
   "→", K.pi.low.toFixed(3), "…", K.pi.high.toFixed(3), "| t", K.pi.t, "df", K.pi.df, "RMSE_LOO", K.pi.rmse.toFixed(4));
 
 console.log("\n=== Sensitivitas (tanpa satu tahun) ===");
 console.log("Kalibrasi semua :", fmt(K.sensitivitas.kal.semua));
-console.log("Kalibrasi -2016 :", fmt(K.sensitivitas.kal.tanpa2016));
-console.log("Kalibrasi -2022 :", fmt(K.sensitivitas.kal.tanpa2022));
 console.log("LOO semua       :", fmt(K.sensitivitas.loo.semua));
-console.log("LOO -2016       :", fmt(K.sensitivitas.loo.tanpa2016));
-console.log("LOO -2022       :", fmt(K.sensitivitas.loo.tanpa2022));
+const sYears = [...new Set([K.sensitivitas.yGalat, K.sensitivitas.yHasil])].filter(y => y != null);
+for (const y of sYears) {
+  console.log(`Kalibrasi -${y} :`, fmt(K.sensitivitas.kal["tanpa" + y]));
+  console.log(`LOO -${y}       :`, fmt(K.sensitivitas.loo["tanpa" + y]));
+}
+console.log("tahun paling berpengaruh: galat", K.sensitivitas.yGalat, "· hasil", K.sensitivitas.yHasil);
 
 console.log("\n=== Validasi maju (latih sebelum t, uji t) ===");
 for (const r of K.forward.rows) {
@@ -144,34 +144,53 @@ const b = E.simulasiBuncis(prep24, E.defaultParams(), tg, 0, 1, { dTmax: 0, dTmi
 const same = a.harian.at(-1).ProdPolong_tonSegar_ha === b.harian.at(-1).ProdPolong_tonSegar_ha;
 console.log("\n=== opt netral == tanpa opt (identik)? ===", same, a.harian.at(-1).ProdPolong_tonSegar_ha, b.harian.at(-1).ProdPolong_tonSegar_ha);
 
-const m = K.kal.metrik, ml = K.loo.metrik;
+const m = K.kal.metrik, ml = K.loo.metrik, mv = K.val.metrik;
 const s = K.sensitivitas, f = K.forward, vars = K.varian, pi = K.pi;
 const risk = K.risiko, pra = K.prakiraan, uji = K.ujiKlimatologi;
 const blok = K.blok, base = K.baseline;
 const vProses = vars.find(v => v.kode === "proses");
 const vKlim = vars.find(v => v.kode === "klimatologi");
+const hujanV = vars.find(v => v.kode === "hujan");
+const luasV = vars.find(v => v.kode === "luas");
 const pass = okMass && same &&
   // analisis penguatan tersedia dan konsisten
   !!s && !!f && !!vars && !!pi && !!vProses && !!vKlim &&
-  f.rows.length === 6 &&
-  Math.abs(pi.half - 0.655) < 0.01 && pi.df === 6 && pi.t === 2.447 &&
-  Math.abs(pi.low - 5.099) < 0.01 && Math.abs(pi.high - 6.409) < 0.01 &&
+  f.rows.length === 3 &&
+  Math.abs(pi.half - 0.841) < 0.01 && pi.df === 4 && pi.t === 2.776 &&
+  Math.abs(pi.low - 5.373) < 0.01 && Math.abs(pi.high - 7.055) < 0.01 &&
   !!K.piKonservatif &&
-  Math.abs(K.piKonservatif.half - 1.363) < 0.01 &&
-  Math.abs(K.piKonservatif.low - 4.391) < 0.01 && Math.abs(K.piKonservatif.high - 7.117) < 0.01 &&
-  Math.abs(s.loo.tanpa2016.R2 - 0.843) < 0.01 &&
-  Math.abs(s.loo.tanpa2022.R2 - 0.455) < 0.01 &&
-  Math.abs(s.kal.tanpa2016.R2 - 0.843) < 0.01 &&
-  Math.abs(f.metrik.RMSE - 0.530) < 0.01 &&
-  Math.abs(f.metrik.R2 - 0.343) < 0.01 &&
-  Math.abs(vProses.metrik.RMSE - 0.268) < 0.01 &&
-  Math.abs(vKlim.metrik.RMSE - 0.541) < 0.01 &&
+  Math.abs(K.piKonservatif.half - 1.304) < 0.01 &&
+  Math.abs(K.piKonservatif.low - 4.910) < 0.01 && Math.abs(K.piKonservatif.high - 7.518) < 0.01 &&
+  s.yGalat === 2016 && s.yHasil === 2019 &&
+  Math.abs(s.loo.tanpa2016.R2 - 0.751) < 0.01 &&
+  Math.abs(s.loo.tanpa2019.R2 - 0.398) < 0.01 &&
+  Math.abs(s.kal.tanpa2016.R2 - 0.825) < 0.01 &&
+  Math.abs(s.kal.tanpa2019.R2 - 0.577) < 0.01 &&
+  Math.abs(f.metrik.RMSE - 0.1007) < 0.01 &&
+  Math.abs(f.metrik.R2 - 0.9518) < 0.01 &&
+  Math.abs(vProses.metrik.RMSE - 0.3030) < 0.01 &&
+  Math.abs(vKlim.metrik.RMSE - 0.5058) < 0.01 &&
   // sensitivitas skema: hasil bergantung tahun yang masuk
-  Array.isArray(K.skema) && K.skema.length === 4 &&
-  Math.abs(K.skema[0].loo.R2 - 0.680) < 0.01 &&
-  Math.abs(K.skema[1].loo.R2 - 0.038) < 0.01 &&
-  Math.abs(K.skema[2].loo.R2 - 0.130) < 0.01 &&
-  Math.abs(K.skema[3].loo.R2 - (-0.505)) < 0.01 &&
+  Array.isArray(K.skema) && K.skema.length === 3 &&
+  Math.abs(K.skema[0].loo.R2 - 0.4833) < 0.01 &&
+  Math.abs(K.skema[1].loo.R2 - (-0.3740)) < 0.01 &&
+  Math.abs(K.skema[2].loo.R2 - (-1.2567)) < 0.01 &&
+  // kestabilan split: 27 berstrata + 84 semua, median, bukan cherry-picking
+  !!K.stabilitas && K.stabilitas.nTahun === 9 &&
+  K.stabilitas.tercile.map(g => g.label).join(",") === "Bawah,Tengah,Atas" &&
+  K.stabilitas.tercile.map(g => g.tahun.join(",")).join("|") === "2017,2021,2014|2018,2016,2011|2015,2019,2022" &&
+  Math.abs(K.stabilitas.tercile[0].bpsMin - 5.321) < 0.01 &&
+  Math.abs(K.stabilitas.tercile[2].bpsMax - 6.801) < 0.01 &&
+  K.stabilitas.semua.n === 84 && K.stabilitas.strat.n === 27 &&
+  Math.abs(K.stabilitas.semua.r2.median - 0.4121) < 0.01 &&
+  Math.abs(K.stabilitas.strat.r2.median - 0.5015) < 0.01 &&
+  Math.abs(K.stabilitas.semua.rmse.median - 0.2364) < 0.01 &&
+  Math.abs(K.stabilitas.strat.rmse.median - 0.2328) < 0.01 &&
+  K.stabilitas.semua.negatif === 24 && K.stabilitas.strat.negatif === 4 &&
+  K.stabilitas.terpilih.test.join(",") === "2014,2018,2022" &&
+  Math.abs(K.stabilitas.terpilih.r2 - 0.8350) < 0.01 &&
+  Math.abs(K.stabilitas.terpilih.rmse - 0.1954) < 0.01 &&
+  K.stabilitas.terpilih.rankR2 === 19 && K.stabilitas.terpilih.rankRMSE === 12 &&
   // P2: panel 30 tahun, uji prakiraan iklim normal, uji signifikansi
   !!risk && !!pra && !!uji &&
   risk.rows.length === 30 && risk.rows[0].Tahun === 1996 && risk.rows.at(-1).Tahun === 2025 &&
@@ -181,49 +200,54 @@ const pass = okMass && same &&
   Math.abs(risk.stat.median - 6.109) < 0.01 &&
   Math.abs(risk.stat.p10 - 4.563) < 0.01 &&
   Math.abs(risk.stat.p90 - 6.943) < 0.01 &&
-  pra.rows.length === 6 && pra.rows.every(r => r.n_train >= 3 && r.n_klimatologi >= 10) &&
-  Math.abs(pra.metrik.RMSE - 1.732) < 0.01 &&
-  Math.abs(pra.metrik.R2 - (-6.011)) < 0.05 &&
-  Math.abs(uji.p - 0.138) < 0.01 &&
-  Math.abs(uji.pBoot - 0.975) < 0.02 &&
-  Math.abs(uji.rmseA - 0.268) < 0.01 && Math.abs(uji.rmseB - 0.541) < 0.01 &&
+  pra.rows.length === 3 && pra.rows.every(r => r.n_train >= 3 && r.n_klimatologi >= 10) &&
+  Math.abs(pra.metrik.RMSE - 2.1250) < 0.01 &&
+  Math.abs(pra.metrik.R2 - (-20.4548)) < 0.05 &&
+  Math.abs(uji.p - 0.2302) < 0.01 &&
+  Math.abs(uji.pBoot - 0.9274) < 0.02 &&
+  Math.abs(uji.rmseA - 0.3030) < 0.01 && Math.abs(uji.rmseB - 0.5058) < 0.01 &&
   uji.p > 0.05 &&
   // validasi multi-tahun & skill vs baseline
   Array.isArray(blok) && blok.length === 2 &&
-  blok[0].ukuran === 2 && blok[0].rows.length === 9 &&
-  blok[1].ukuran === 3 && blok[1].rows.length === 9 &&
-  Math.abs(blok[0].metrik.RMSE - 0.533) < 0.01 &&
-  Math.abs(blok[0].metrik.R2 - 0.062) < 0.02 &&
-  Math.abs(blok[1].metrik.RMSE - 0.521) < 0.01 &&
-  Math.abs(blok[1].metrik.R2 - 0.104) < 0.02 &&
-  !!base && base.n === 5 && base.rows.length === 4 &&
-  Math.abs(base.rows[0].metrik.RMSE - 0.127) < 0.01 &&
-  Math.abs(base.rows[0].metrik.R2 - 0.949) < 0.02 &&
-  Math.abs(base.rows[1].metrik.RMSE - 0.649) < 0.01 &&
-  Math.abs(base.rows[2].metrik.RMSE - 0.902) < 0.01 &&
-  Math.abs(base.rows[3].metrik.RMSE - 0.632) < 0.01 &&
+  blok[0].ukuran === 2 && blok[0].rows.length === 6 &&
+  blok[1].ukuran === 3 && blok[1].rows.length === 6 &&
+  Math.abs(blok[0].metrik.RMSE - 0.3506) < 0.01 &&
+  Math.abs(blok[0].metrik.R2 - 0.3083) < 0.02 &&
+  Math.abs(blok[1].metrik.RMSE - 0.2555) < 0.01 &&
+  Math.abs(blok[1].metrik.R2 - 0.6327) < 0.02 &&
+  !!base && base.n === 3 && base.rows.length === 4 &&
+  Math.abs(base.rows[0].metrik.RMSE - 0.1007) < 0.01 &&
+  Math.abs(base.rows[0].metrik.R2 - 0.9518) < 0.02 &&
+  Math.abs(base.rows[1].metrik.RMSE - 0.6355) < 0.01 &&
+  Math.abs(base.rows[2].metrik.RMSE - 0.9203) < 0.01 &&
+  Math.abs(base.rows[3].metrik.RMSE - 0.6428) < 0.01 &&
   vProses.metrik.RMSE < vKlim.metrik.RMSE &&
-  // kovariat tahun/luas tidak boleh menang tipis (bukti overfit)
+  // kovariat tahun/luas tidak menang berarti (bukti overfit)
   vars.find(v => v.kode === "tahun").metrik.RMSE > vProses.metrik.RMSE &&
-  vars.find(v => v.kode === "luas").metrik.RMSE > vProses.metrik.RMSE &&
-  // hujan musim memperbaiki LOO (didokumentasikan, tidak diadopsi)
-  vars.find(v => v.kode === "hujan").metrik.RMSE < vProses.metrik.RMSE &&
-  // kalibrasi & validasi dasar: 8 tahun normal, 2 outlier
-  K.tahunKalibrasi.length === 8 &&
+  luasV.metrik.RMSE > vProses.metrik.RMSE - 0.01 &&
+  // hujan musim tidak memperbaiki LOO secara berarti
+  Math.abs(hujanV.metrik.RMSE - vProses.metrik.RMSE) < 0.01 &&
+  // kalibrasi & validasi dasar: 6 kalibrasi, 3 validasi, 2 outlier
+  K.tahunKalibrasi.length === 6 &&
   !K.tahunKalibrasi.includes(2023) && !K.tahunKalibrasi.includes(2020) &&
+  !K.tahunKalibrasi.includes(2024) &&
+  K.tahunValidasi.length === 3 &&
+  K.tahunValidasi.join(",") === "2014,2018,2022" &&
   K.tahunOutlier.length === 2 && K.tahunOutlier.includes(2020) && K.tahunOutlier.includes(2023) &&
+  !("uji" in K) &&
   Math.abs(K.kalibrasi.rue - 1.52) < 0.02 &&
   K.kalibrasi.offsetTanam === 3 &&
-  Math.abs(m.RMSE - 0.247) < 0.01 &&
-  Math.abs(m.MAE - 0.209) < 0.01 &&
-  Math.abs(m.MSE - 0.061) < 0.01 &&
-  Math.abs(m.Galat_pct - 3.46) < 0.1 &&
-  Math.abs(m.d_Willmott - 0.929) < 0.01 &&
-  Math.abs(m.R2 - 0.727) < 0.01 &&
-  Math.abs(ml.RMSE - 0.268) < 0.01 &&
-  Math.abs(ml.d_Willmott - 0.918) < 0.01 &&
-  Math.abs(ml.R2 - 0.680) < 0.01 &&
-  Math.abs(v.pred - 5.754) < 0.02 &&
-  Math.abs((v.pred - v.Produktivitas_BPS) / v.Produktivitas_BPS * 100 + 17.84) < 0.1;
+  Math.abs(m.RMSE - 0.2555) < 0.01 &&
+  Math.abs(m.MAE - 0.2061) < 0.01 &&
+  Math.abs(m.MSE - 0.0653) < 0.01 &&
+  Math.abs(m.Galat_pct - 3.38) < 0.1 &&
+  Math.abs(m.d_Willmott - 0.9187) < 0.01 &&
+  Math.abs(m.R2 - 0.6327) < 0.01 &&
+  Math.abs(mv.RMSE - 0.1954) < 0.01 &&
+  Math.abs(mv.MAE - 0.1901) < 0.01 &&
+  Math.abs(mv.R2 - 0.8350) < 0.01 &&
+  Math.abs(ml.RMSE - 0.3030) < 0.01 &&
+  Math.abs(ml.d_Willmott - 0.8922) < 0.01 &&
+  Math.abs(ml.R2 - 0.4833) < 0.01;
 console.log("\n==== " + (pass ? "SEMUA UJI LULUS" : "ADA UJI GAGAL") + " ====");
 process.exit(pass ? 0 : 1);

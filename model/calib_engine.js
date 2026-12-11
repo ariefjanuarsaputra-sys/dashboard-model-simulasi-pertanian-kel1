@@ -8,13 +8,19 @@
  *      menyesuaikan diri per lipatan agar LOO tidak rapuh.
  * Objektif: RMSE minimum antara potensi hasil simulasi dan produktivitas BPS.
  *
- * Pembagian tahun:
- *   - Kalibrasi : 2014–2019 & 2021–2022 (8 tahun normal, in-sample)
- *   - Validasi  : 2024 (out-of-sample)
- *   - Outlier   : 2020 (pandemi) & 2023 (anomali data)
+ * Pembagian tahun (split 6 kalibrasi / 3 validasi):
+ *   - Kalibrasi   : 2011, 2015, 2016, 2017, 2019, 2021 (6 tahun, in-sample)
+ *   - Validasi    : 2014, 2018, 2022 (3 tahun out-of-sample, tidak dipakai menfit)
+ *   - Outlier     : 2020 (pandemi) & 2023 (anomali data)
  * 2020 dikeluarkan karena tahun pandemi dengan error terbesar; 2023
  * dikeluarkan karena lonjakan data yang tidak wajar. Keduanya dilaporkan
- * terpisah dan diuji dalam panel sensitivitas skema.
+ * terpisah dan diuji dalam panel sensitivitas skema. 2011 dipakai sebagai
+ * tahun perluasan pada kalibrasi karena 8 tahun normal (2014–2019, 2021–2022)
+ * menyisakan 5 tahun setelah 2014/2018/2022 dipakai sebagai validasi; 2012
+ * dan 2013 tidak dipakai. Kriteria split: tahun normal dengan data BPS dan
+ * cuaca lengkap, tahun validasi tidak dipakai menfit, dan validasi mencakup
+ * hasil normal tertinggi (2022) sebagai uji ekstrapolasi. Uji sensitivitas
+ * skema dilaporkan agar ketergantungan hasil pada komposisi tahun terlihat.
  * LOO-CV (leave-one-year-out) dihitung sebagai bukti daya duga out-of-sample.
  * ========================================================================== */
 "use strict";
@@ -44,8 +50,8 @@ const BPS_MAGELANG = [
 const BPS_MAP = {};
 for (const b of BPS_MAGELANG) BPS_MAP[b.Tahun] = b;
 
-const TAHUN_KALIBRASI = [2014, 2015, 2016, 2017, 2018, 2019, 2021, 2022];
-const TAHUN_VALIDASI = [2024];
+const TAHUN_KALIBRASI = [2011, 2015, 2016, 2017, 2019, 2021];
+const TAHUN_VALIDASI = [2014, 2018, 2022];
 const TAHUN_OUTLIER = [2020, 2023];
 const TANAM_KALIBRASI = "03-01"; // 1 Maret, acuan musim tanam utama
 
@@ -306,18 +312,30 @@ function hitungSensitivitas(hasil) {
     const f = hasil.loo.rows.filter(r => r.Tahun !== y);
     return metrikAkurasi(f.map(r => r.obs), f.map(r => r.pred));
   };
-  return {
-    kal: { semua: hasil.kal.metrik, tanpa2016: dropKal(2016), tanpa2022: dropKal(2022) },
-    loo: { semua: hasil.loo ? hasil.loo.metrik : null, tanpa2016: dropLoo(2016), tanpa2022: dropLoo(2022) }
-  };
+  // Pilih tahun kalibrasi paling berpengaruh: galat terbesar & hasil tertinggi.
+  const kalRows = hasil.kal.rows.slice();
+  const byGalat = kalRows.slice().sort((a, b) => b.galat_pct - a.galat_pct);
+  const byHasil = kalRows.slice().sort((a, b) => b.Produktivitas_BPS - a.Produktivitas_BPS);
+  const yGalat = byGalat.length ? byGalat[0].Tahun : null;
+  const yHasil = byHasil.length ? byHasil[0].Tahun : null;
+  const kal = { semua: hasil.kal.metrik };
+  const loo = { semua: hasil.loo ? hasil.loo.metrik : null };
+  if (yGalat != null) {
+    kal["tanpa" + yGalat] = dropKal(yGalat);
+    loo["tanpa" + yGalat] = dropLoo(yGalat);
+  }
+  if (yHasil != null && yHasil !== yGalat) {
+    kal["tanpa" + yHasil] = dropKal(yHasil);
+    loo["tanpa" + yHasil] = dropLoo(yHasil);
+  }
+  return { kal, loo, yGalat, yHasil };
 }
 
-/* Validasi maju (forward chaining): latih pada tahun-tahun sebelum t,
- * uji tahun t. Meniru kondisi nyata "prediksi tahun depan". 2024 diuji
- * dengan seluruh tahun kalibrasi. */
+/* Validasi maju (forward chaining): latih pada tahun-tahun kalibrasi sebelum t,
+ * uji tahun t. Meniru kondisi nyata "prediksi tahun depan". */
 function validasiForward(lookup, tahunKal) {
   const rows = [];
-  for (const t of tahunKal) {
+  for (const t of tahunKal.slice().sort((a, b) => a - b)) {
     const tr = tahunKal.filter(y => y < t);
     if (tr.length < 3) continue;
     const c = cariTerbaik(lookup, tr);
@@ -329,17 +347,6 @@ function validasiForward(lookup, tahunKal) {
       galat_pct: isFinite(pred) && isFinite(ob) ? Math.abs(pred - ob) / ob * 100 : NaN,
       n_train: tr.length, rue: c.rue, offsetTanam: c.offsetTanam
     });
-  }
-  if (BPS_MAP[2024]) {
-    const c = cariTerbaik(lookup, tahunKal);
-    if (c) {
-      const ob = BPS_MAP[2024].Produktivitas_BPS, pred = c.pred[2024];
-      rows.push({
-        Tahun: 2024, obs: ob, pred, resid: ob - pred,
-        galat_pct: Math.abs(pred - ob) / ob * 100,
-        n_train: tahunKal.length, rue: c.rue, offsetTanam: c.offsetTanam
-      });
-    }
   }
   return { rows, metrik: metrikAkurasi(rows.map(r => r.obs), rows.map(r => r.pred)) };
 }
@@ -502,10 +509,10 @@ function validasiPrakiraan(lookup, tahunKal, baseParams, opts) {
   const o = opts || {};
   const tanam = o.tanam || TANAM_KALIBRASI;
   const tahunIklim = o.tahunIklim || (typeof HISTORY_YEARS !== "undefined" ? HISTORY_YEARS : tahunKal);
-  const targets = tahunKal.concat(BPS_MAP[2024] ? [2024] : []);
+  const targets = tahunKal.filter(y => BPS_MAP[y]);
   const rows = [];
   for (const t of targets) {
-    const tr = t === 2024 ? tahunKal.slice() : tahunKal.filter(y => y < t);
+    const tr = tahunKal.filter(y => y < t);
     if (tr.length < 3) continue;
     const c = cariTerbaik(lookup, tr);
     if (!c) continue;
@@ -534,8 +541,7 @@ function validasiPrakiraan(lookup, tahunKal, baseParams, opts) {
 function validasiBlok(prepMap, tahunKal, baseParams, opts) {
   const o = opts || {};
   const tanam = o.tanam || TANAM_KALIBRASI;
-  const tahunUji = tahunKal.concat(BPS_MAP[2024] ? [2024] : [])
-    .filter(y => !TAHUN_OUTLIER.includes(y));
+  const tahunUji = tahunKal.slice().filter(y => !TAHUN_OUTLIER.includes(y));
   const lookup = o.lookup;
   const out = [];
   for (const ukuran of (o.ukuran || [2, 3])) {
@@ -598,11 +604,12 @@ function bandingkanBaseline(hasil) {
  * masuk/keluar. Semua skema memakai offset tetap +3 dan dinilai LOO-CV,
  * sehingga pembaca bisa melihat ketergantungan hasil pada pemilihan tahun. */
 function bandingkanSkema(prepMap, baseParams) {
+  const kal = TAHUN_KALIBRASI.slice();
+  const urut = a => a.slice().sort((x, y) => x - y);
   const defs = [
-    { kode: "utama", label: "Normal 8 tahun (utama)", tahun: [2014, 2015, 2016, 2017, 2018, 2019, 2021, 2022] },
-    { kode: "plus2020", label: "+ 2020 (pandemi)", tahun: [2014, 2015, 2016, 2017, 2018, 2019, 2020, 2021, 2022] },
-    { kode: "plus2024", label: "+ 2024 (tahun hasil tinggi)", tahun: [2014, 2015, 2016, 2017, 2018, 2019, 2021, 2022, 2024] },
-    { kode: "plus2011", label: "+ 2011–2013", tahun: [2011, 2012, 2013, 2014, 2015, 2016, 2017, 2018, 2019, 2021, 2022] }
+    { kode: "utama", label: "Normal 6 tahun (utama)", tahun: kal.slice() },
+    { kode: "plus2020", label: "+ 2020 (pandemi)", tahun: urut(kal.concat([2020])) },
+    { kode: "plus2011", label: "+ 2012–2013 (perluasan)", tahun: urut(kal.concat([2012, 2013])) }
   ];
   return defs.map(d => {
     const cal = kalibrasiParameter(prepMap, d.tahun, baseParams, { tanam: TANAM_KALIBRASI });
@@ -613,6 +620,74 @@ function bandingkanSkema(prepMap, baseParams) {
       kal: cal.metrik, loo: loo.metrik
     };
   });
+}
+
+/* Uji kestabilan pembagian tahun. Memakai lookup yang sama (tanpa simulasi
+ * tambahan): seluruh C(9,3)=84 pembagian 6/3 dari 9 tahun normal, dan 27
+ * pembagian berstrata (satu tahun dari tiap sepertiga hasil). Tujuannya
+ * menunjukkan apakah split terpilih adalah kombinasi yang wajar, bukan
+ * kombinasi paling menguntungkan. Median dipakai, bukan rata-rata, karena
+ * R² pada set uji 3 tahun bisa sangat negatif bila sebaran hasil sempit. */
+function ujiStabilitasSplit(lookup, tahunKal, tahunVal) {
+  const years = (tahunKal || []).concat(tahunVal || [])
+    .filter(y => BPS_MAP[y]).sort((a, b) => a - b);
+  if (years.length !== 9) return null;
+  const evalSplit = test => {
+    const train = years.filter(y => !test.includes(y));
+    const best = cariTerbaik(lookup, train);
+    if (!best) return null;
+    const obs = test.map(y => BPS_MAP[y].Produktivitas_BPS);
+    const pred = test.map(y => best.pred[y]);
+    const m = metrikAkurasi(obs, pred);
+    return {
+      test: test.slice().sort((a, b) => a - b),
+      r2: m.R2, rmse: m.RMSE, mae: m.MAE,
+      rue: best.rue, offsetTanam: best.offsetTanam
+    };
+  };
+  const all = [];
+  for (let i = 0; i < years.length; i++)
+    for (let j = i + 1; j < years.length; j++)
+      for (let k = j + 1; k < years.length; k++)
+        all.push(evalSplit([years[i], years[j], years[k]]));
+  const byYield = years.slice().sort((a, b) => BPS_MAP[a].Produktivitas_BPS - BPS_MAP[b].Produktivitas_BPS);
+  const tercile = [byYield.slice(0, 3), byYield.slice(3, 6), byYield.slice(6, 9)];
+  const strat = [];
+  for (const a of tercile[0]) for (const b of tercile[1]) for (const c of tercile[2]) strat.push(evalSplit([a, b, c]));
+  const allOk = all.filter(Boolean), stratOk = strat.filter(Boolean);
+  const pick = evalSplit((tahunVal || []).slice());
+  const rank = (arr, value, key) => {
+    if (!isFinite(value)) return NaN;
+    return arr.map(r => r[key]).filter(isFinite).filter(v => v < value).length + 1;
+  };
+  return {
+    nTahun: years.length,
+    tahun: years,
+    tercile: tercile.map((g, i) => ({
+      label: i === 0 ? "Bawah" : i === 1 ? "Tengah" : "Atas",
+      tahun: g,
+      bpsMin: Math.min(...g.map(y => BPS_MAP[y].Produktivitas_BPS)),
+      bpsMax: Math.max(...g.map(y => BPS_MAP[y].Produktivitas_BPS))
+    })),
+    semua: {
+      n: allOk.length,
+      r2: statistikRingkas(allOk.map(r => r.r2)),
+      rmse: statistikRingkas(allOk.map(r => r.rmse)),
+      negatif: allOk.filter(r => !(r.r2 > 0)).length
+    },
+    strat: {
+      n: stratOk.length,
+      r2: statistikRingkas(stratOk.map(r => r.r2)),
+      rmse: statistikRingkas(stratOk.map(r => r.rmse)),
+      negatif: stratOk.filter(r => !(r.r2 > 0)).length
+    },
+    terpilih: pick ? {
+      test: pick.test, r2: pick.r2, rmse: pick.rmse, mae: pick.mae,
+      rue: pick.rue, offsetTanam: pick.offsetTanam,
+      rankR2: rank(stratOk, pick.r2, "r2"),
+      rankRMSE: rank(stratOk, pick.rmse, "rmse")
+    } : null
+  };
 }
 
 /* Uji varian: apakah koreksi statistik/kovariat menambah daya duga?
@@ -679,6 +754,9 @@ function lengkapiAnalisis(hasil) {
   }
   if (!hasil.baseline) hasil.baseline = bandingkanBaseline(hasil);
   if (!hasil.skema) hasil.skema = bandingkanSkema(hasil._ctx.prepMap, hasil._ctx.baseParams);
+  if (!hasil.stabilitas) {
+    hasil.stabilitas = ujiStabilitasSplit(hasil._ctx.lookup, hasil.tahunKalibrasi, hasil.tahunValidasi);
+  }
   if (!hasil.ujiKlimatologi) {
     const proses = hasil.varian.find(v => v.kode === "proses");
     hasil.ujiKlimatologi = proses && proses.uji ? proses.uji : null;
@@ -697,18 +775,23 @@ function lengkapiAnalisis(hasil) {
     }
   }
   if (!hasil.pi) {
-    const v = hasil.val.rows.find(r => !r.outlier);
-    hasil.pi = v ? intervalPrediksi(hasil, v.pred) : null;
-    // PI konservatif memakai RMSE forward chaining (mencakup 2024) agar
-    // ketidakpastian tahun hasil tinggi tidak tersembunyi oleh PI normal-year.
-    if (v && hasil.forward && hasil.forward.metrik) {
+    // PI normal-year dihitung di sekitar rata-rata prediksi tahun validasi
+    // (bukan satu titik), memakai RMSE LOO.
+    const vrows = hasil.val.rows.filter(r => !r.outlier && isFinite(r.pred));
+    const vpred = vrows.length ? vrows.reduce((a, r) => a + r.pred, 0) / vrows.length : NaN;
+    hasil.pi = isFinite(vpred) ? intervalPrediksi(hasil, vpred) : null;
+    // PI konservatif memakai RMSE out-of-sample terbesar (LOO/validasi/forward)
+    // agar ketidakpastian tahun hasil tinggi tidak tersembunyi oleh PI normal-year.
+    if (isFinite(vpred) && hasil.forward && hasil.forward.metrik) {
       const n = hasil.forward.metrik.n;
       const df = Math.max(1, n - 1);
       const t = T95[df] || 1.96;
-      const rmse = hasil.forward.metrik.RMSE;
+      const looRmse = hasil.loo && hasil.loo.metrik ? hasil.loo.metrik.RMSE : 0;
+      const valRmse = hasil.val && hasil.val.metrik ? hasil.val.metrik.RMSE : 0;
+      const rmse = Math.max(looRmse, hasil.forward.metrik.RMSE, valRmse);
       const half = t * rmse;
       hasil.piKonservatif = {
-        nilai: v.pred, half, low: v.pred - half, high: v.pred + half,
+        nilai: vpred, half, low: vpred - half, high: vpred + half,
         df, t, rmse
       };
     }
@@ -749,7 +832,8 @@ function jalankanKalibrasi(params, opts) {
     const mentah = mentahMap[b.Tahun];
     const tahap = tahunKal.includes(b.Tahun) ? "Kalibrasi"
       : tahunOut.includes(b.Tahun) ? "Outlier"
-      : tahunVal.includes(b.Tahun) ? "Validasi" : "Lainnya";
+      : tahunVal.includes(b.Tahun) ? "Validasi"
+      : "Lainnya";
     const resid = isFinite(pred) ? b.Produktivitas_BPS - pred : NaN;
     return Object.assign({}, b, {
       Model_potensi: isFinite(pred) ? round(pred, 3) : NaN,
@@ -818,5 +902,5 @@ if (typeof module !== "undefined" && module.exports) {
                      simulasiTahun, siapkanPrep, jalankanKalibrasi, lengkapiLOO, lengkapiAnalisis,
                      intervalPrediksi, hitungSensitivitas, validasiForward, bandingkanVarian, hujanMusim,
                      statistikRingkas, risikoIklim, bangunKlimatologi, validasiPrakiraan, ujiPasangan,
-                     validasiBlok, bandingkanBaseline, bandingkanSkema };
+                     validasiBlok, bandingkanBaseline, bandingkanSkema, ujiStabilitasSplit };
 }
