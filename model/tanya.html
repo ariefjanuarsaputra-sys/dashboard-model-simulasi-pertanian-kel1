@@ -1,0 +1,111 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="theme-color" content="#0f3d2e">
+<script>
+/* Terapkan tema tersimpan sebelum cat pertama (kunci sama dengan simulator). */
+(function () {
+  try {
+    var t = localStorage.getItem("buncis_theme");
+    if (t !== "dark" && t !== "light") {
+      t = window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light";
+    }
+    document.documentElement.setAttribute("data-theme", t);
+  } catch (e) { }
+})();
+</script>
+<meta name="description" content="Asisten tanya-jawab offline tentang model simulasi buncis Magelang: skenario M0–M4, cara kerja model, data, kalibrasi, adaptasi, dan what-if suhu/CO2/tanggal tanam/irigasi.">
+<link rel="icon" href="logo_kelompok1.png" type="image/png">
+<title>Tanya Model Buncis — Asisten Offline Simulasi Iklim Magelang</title>
+<link rel="stylesheet" href="tanya.css">
+</head>
+<body>
+
+<header class="t-header">
+ <div class="t-header-inner">
+  <a class="t-brand" href="index.html" title="Kembali ke simulator">
+   <img src="logo_kelompok1.png" width="40" height="40" alt="Logo Kelompok 1">
+   <span class="t-brand-txt">
+    <span class="t-brand-title">Tanya <em>Model Buncis</em></span>
+    <span class="t-brand-sub">PBL MSP 2026 · Asisten offline · Magelang</span>
+   </span>
+  </a>
+  <div class="t-head-actions">
+   <button id="btnTema" class="t-btn" type="button" title="Ganti tema terang/gelap" aria-label="Ganti tema terang/gelap">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12.8A8.5 8.5 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8Z"/></svg>
+    <span class="lbl-desk">Tema</span>
+   </button>
+   <a class="t-btn" href="index.html" title="Buka simulator buncis">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 12H5m0 0 6-6m-6 6 6 6"/></svg>
+    <span class="lbl-desk">Simulator</span>
+   </a>
+  </div>
+ </div>
+</header>
+
+<main class="t-shell">
+ <!-- ============ SIDEBAR TOPIK ============ -->
+ <aside class="t-side" aria-label="Topik pertanyaan">
+  <p class="t-side-title">Topik</p>
+  <nav class="t-side-nav" id="topikNav"></nav>
+  <p class="t-side-note"><b>Offline &amp; jujur.</b> Jawaban dari basis pengetahuan lokal + perhitungan <code>sim_engine.js</code> di browser. Bukan LLM generatif, tanpa internet.</p>
+ </aside>
+
+ <!-- ============ PANEL CHAT ============ -->
+ <section class="t-chat" aria-label="Percakapan tanya model">
+  <div class="t-chat-head">
+   <span class="live-dot" aria-hidden="true"></span>
+   <div>
+    <h2>Asisten Model Buncis</h2>
+    <p>Basis pengetahuan + what-if terhitung · bahasa Indonesia</p>
+   </div>
+   <div class="t-head-meta">
+    <button id="btnReset" class="t-reset" type="button" title="Mulai percakapan baru">Percakapan baru</button>
+   </div>
+  </div>
+
+  <div id="pesan" class="t-pesan" role="log" aria-live="polite" aria-label="Riwayat percakapan">
+   <div class="t-welcome" id="welcome">
+    <span class="t-eyebrow">Asisten offline · tanpa API key</span>
+    <h2>Tanya apa saja tentang <em>model buncis</em></h2>
+    <p class="lead">Saya menjawab pertanyaan dosen atau pengunjung tentang model simulasi buncis Magelang — dari skenario M0–M4, cara kerja model, data, kalibrasi, sampai keterbatasannya. Untuk pertanyaan “kalau suka-suka”, saya hitung langsung pakai mesin simulasi.</p>
+    <div class="t-feature-grid">
+     <div class="t-feature">
+      <span class="ico" aria-hidden="true">?</span>
+      <div><strong>Pertanyaan basic</strong><span>Istilah, skenario, data, kalibrasi, dan hasil — dijawab dari basis pengetahuan yang diverifikasi.</span></div>
+     </div>
+     <div class="t-feature">
+      <span class="ico" aria-hidden="true">±</span>
+      <div><strong>What-if terhitung</strong><span>“Kalau suhu naik 2 °C?” atau “kalau tanam mundur 15 hari?” dihitung nyata oleh <code>sim_engine.js</code>.</span></div>
+     </div>
+     <div class="t-feature">
+      <span class="ico" aria-hidden="true">!</span>
+      <div><strong>Jujur saat tidak tahu</strong><span>Tidak mengarang angka. Di luar cakupan model, saya bilang belum ada di basis pengetahuan.</span></div>
+     </div>
+    </div>
+    <p class="t-label">Coba tanyakan</p>
+    <div class="t-chips" id="chipPopuler"></div>
+   </div>
+  </div>
+
+  <div class="t-form-wrap">
+   <form class="t-form" id="formTanya" autocomplete="off">
+    <textarea id="inp" rows="1" placeholder="Tulis pertanyaan tentang model buncis… (mis. Apa itu M4?)" aria-label="Pertanyaan" maxlength="600"></textarea>
+    <button class="t-send" type="submit" title="Kirim pertanyaan" aria-label="Kirim pertanyaan">
+     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 12h14m0 0-6-6m6 6-6 6"/></svg>
+    </button>
+   </form>
+   <p class="t-disclaimer"><b>Bukan LLM generatif.</b> Jawaban dari basis pengetahuan lokal + perhitungan <code>sim_engine.js</code>; hasil simulasi dukungan keputusan, bukan jaminan panen.</p>
+  </div>
+ </section>
+</main>
+
+<script src="weather_data.js"></script>
+<script src="sim_engine.js"></script>
+<script src="tanya-kb.js"></script>
+<script src="tanya-brain.js"></script>
+<script src="tanya.js"></script>
+</body>
+</html>

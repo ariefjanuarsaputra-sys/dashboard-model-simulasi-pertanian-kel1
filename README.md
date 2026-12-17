@@ -30,6 +30,17 @@ Lalu buka <http://localhost:8000>.
 
 > Website memuat Chart.js dan SheetJS dari CDN, serta prakiraan cuaca dari Open-Meteo. Koneksi internet diperlukan untuk fitur-fitur tersebut. Data cuaca historis 1996–2025 sudah tersimpan lokal di `weather_history.js`.
 
+### Tanya Model (asisten offline)
+
+Halaman terpisah `model/tanya.html` menyediakan asisten tanya-jawab tentang model dan hasil simulasi untuk dosen atau pengunjung. Halaman ini juga ditautkan dari topbar dan footer dashboard.
+
+- **Murni statis** — tanpa CDN, tanpa API key, tanpa internet; seluruh berkas ada di `model/` (`tanya.html`, `tanya.css`, `tanya.js`, `tanya-kb.js`, `tanya-brain.js`).
+- **Bukan LLM generatif** — jawaban berasal dari basis pengetahuan lokal (69 entri, 9 topik) ditambah perhitungan langsung oleh `sim_engine.js` untuk pertanyaan what-if: suhu, CO₂, tanggal tanam, dan irigasi.
+- **Jujur saat tidak tahu** — pertanyaan di luar cakupan tidak dikarang; bot menyarankan topik terdekat atau pertanyaan populer dan mencatat pertanyaan fallback ke `localStorage` (`buncis_tanya_log`, maksimum 100).
+- **Angka** — hasil live dashboard (M0 7,87 · M1 7,52 · M2 7,30 · M3 7,93 · M4 6,51 t/ha) dan angka laporan terkalibrasi dijelaskan sebagai dua basis yang berbeda.
+
+Buka <http://localhost:8000/tanya.html> setelah server lokal berjalan, atau buka `model/tanya.html` langsung.
+
 ---
 
 ## 2. Publikasi ke GitHub Pages
@@ -88,6 +99,7 @@ cd model
 node test_engine.cjs
 node test_adapt.cjs
 node test_calib.cjs
+node test_tanya.cjs
 ```
 
 Semua uji harus berakhir dengan status lulus sebelum perubahan model diunggah.
@@ -101,6 +113,7 @@ Semua uji harus berakhir dengan status lulus sebelum perubahan model diunggah.
 - **Lab Skenario** — mulsa, fosfor, irigasi, PHT, analisis ekonomi, dan Monte Carlo.
 - **Animasi pertumbuhan** — visualisasi fase tanaman dari hari ke hari.
 - **Prakiraan tanam** — skor kelayakan tanggal tanam dari prakiraan cuaca.
+- **Tanya Model** — asisten offline tanya-jawab tentang model, skenario, data, kalibrasi, adaptasi, dan what-if terhitung; terpisah dari simulator dan tanpa internet.
 - **Tema & bahasa** — mode terang/gelap serta antarmuka Indonesia/Inggris.
 
 Data historis dan prakiraan bersifat pendukung keputusan, bukan jaminan hasil panen. Selalu padukan dengan pengamatan lapangan dan rekomendasi penyuluh setempat.
