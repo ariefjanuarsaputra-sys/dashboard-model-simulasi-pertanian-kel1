@@ -20,7 +20,7 @@ function cek(nama, syarat, info) {
 }
 
 console.log("=== 1. Integritas basis pengetahuan ===");
-cek("KB punya >= 69 entri", KB.entri.length >= 69, KB.entri.length);
+cek("KB punya >= 70 entri", KB.entri.length >= 70, KB.entri.length);
 const idSet = new Set(KB.entri.map(e => e.id));
 cek("id entri unik", idSet.size === KB.entri.length, KB.entri.length + " vs " + idSet.size);
 const topikIds = new Set(KB.topik.map(t => t.id));
@@ -55,6 +55,8 @@ const kasusKB = [
   ["Berapa hari data 2024?", "weather-data-2024"],
   ["Bagaimana menangani data hilang?", "kualitas-data"],
   ["Apakah pakai Open-Meteo?", "forecast"],
+  ["Apakah forecast pakai prakiraan musiman?", "forecast"],
+  ["Apakah data cuaca seluruhnya dari forecast?", "forecast"],
   ["Berapa hasil simulasi M0?", "hasil-default"],
   ["Kenapa angka dashboard beda dengan laporan?", "beda-live-laporan"],
   ["Kenapa 5,68 di laporan beda dengan 7,87?", "beda-live-laporan"],
@@ -71,7 +73,11 @@ const kasusKB = [
   ["Apakah model memodelkan hama?", "hama-model"],
   ["Bagaimana skor kelayakan tanam?", "kelayakan-tanam"],
   ["Kapan mulsa disarankan menyala?", "saran-otomatis"],
+  ["Apa kelebihan model ini?", "kelebihan-model"],
+  ["Apa keunggulan model?", "kelebihan-model"],
+  ["Kenapa model ini bagus?", "kelebihan-model"],
   ["Apa keterbatasan model?", "keterbatasan"],
+  ["Apa kelebihan dan kekurangan model?", "keterbatasan"],
   ["Bisa dipakai di daerah lain?", "lokasi-lain"],
   ["Apakah hasilnya jaminan?", "jaminan"],
   ["Kenapa 2024 tidak dipakai kalibrasi?", "kenapa-2024"],
@@ -81,6 +87,19 @@ for (const [q, id] of kasusKB) {
   const r = B.jawab(q);
   cek('"' + q + '" -> ' + id, r.jenis === "kb" && r.id === id, r.jenis + " " + (r.id || r.judul || ""));
 }
+
+console.log("\n=== 2b. Isi jawaban forecast & kelebihan ===");
+const rFc = B.jawab("Apakah forecast pakai prakiraan musiman?");
+cek("jawaban forecast menyebut Weather Forecast API", rFc.jawab.indexOf("Weather Forecast API") >= 0);
+cek("jawaban forecast menegaskan bukan Seasonal Forecast API", rFc.jawab.indexOf("Bukan Seasonal Forecast API") >= 0);
+cek("jawaban forecast menyebut forecast_days=7 / 7 hari", rFc.jawab.indexOf("forecast_days=7") >= 0 && rFc.jawab.indexOf("7 hari") >= 0);
+cek("jawaban forecast menyebut klimatologi ERA5-Land", rFc.jawab.indexOf("klimatologi ERA5-Land") >= 0);
+const rKb = B.jawab("Apa kelebihan model ini?");
+cek("jawaban kelebihan menyebut berbasis proses", rKb.jawab.indexOf("Berbasis proses") >= 0);
+cek("jawaban kelebihan menyebut kalibrasi & validasi BPS", rKb.jawab.indexOf("kalibrasi n=6") >= 0 && rKb.jawab.indexOf("validasi n=3") >= 0);
+cek("jawaban kelebihan menyebut LOO vs baseline", rKb.jawab.indexOf("0,303") >= 0 && rKb.jawab.indexOf("klimatologi 0,506") >= 0);
+cek("jawaban kelebihan jujur menyebut keterbatasan", rKb.jawab.indexOf("keterbatasan") >= 0);
+cek("jawaban kelayakan tanam menyebut Weather Forecast API", B.jawab("Bagaimana skor kelayakan tanam?").jawab.indexOf("Weather Forecast API") >= 0);
 
 console.log("\n=== 3. What-if terhitung (harus cocok dengan sim_engine live) ===");
 function cekWhatIf(q, target, umur, extra) {

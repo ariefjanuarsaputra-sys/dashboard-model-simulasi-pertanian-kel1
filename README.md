@@ -35,7 +35,8 @@ Lalu buka <http://localhost:8000>.
 Halaman terpisah `model/tanya.html` menyediakan asisten tanya-jawab tentang model dan hasil simulasi untuk dosen atau pengunjung. Halaman ini juga ditautkan dari topbar dan footer dashboard.
 
 - **Murni statis** — tanpa CDN, tanpa API key, tanpa internet; seluruh berkas ada di `model/` (`tanya.html`, `tanya.css`, `tanya.js`, `tanya-kb.js`, `tanya-brain.js`).
-- **Bukan LLM generatif** — jawaban berasal dari basis pengetahuan lokal (69 entri, 9 topik) ditambah perhitungan langsung oleh `sim_engine.js` untuk pertanyaan what-if: suhu, CO₂, tanggal tanam, dan irigasi.
+- **Bukan LLM generatif** — jawaban berasal dari basis pengetahuan lokal (70 entri, 9 topik) ditambah perhitungan langsung oleh `sim_engine.js` untuk pertanyaan what-if: suhu, CO₂, tanggal tanam, dan irigasi.
+- **Sumber cuaca dijelaskan jujur** — 7 hari pertama dari Weather Forecast API Open-Meteo (`forecast_days=7`); hari ke-8 dst. dan data historis 1996–2025 memakai klimatologi/ERA5-Land, bukan Seasonal Forecast API.
 - **Jujur saat tidak tahu** — pertanyaan di luar cakupan tidak dikarang; bot menyarankan topik terdekat atau pertanyaan populer dan mencatat pertanyaan fallback ke `localStorage` (`buncis_tanya_log`, maksimum 100).
 - **Angka** — hasil live dashboard (M0 7,87 · M1 7,52 · M2 7,30 · M3 7,93 · M4 6,51 t/ha) dan angka laporan terkalibrasi dijelaskan sebagai dua basis yang berbeda.
 

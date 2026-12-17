@@ -70,9 +70,10 @@
     { id: "tanam", label: "Kelayakan tanam", desc: "Skor harian/mingguan dan forecast Open-Meteo.", contoh: [
       "Bagaimana skor kelayakan tanam?",
       "Kapan mulsa disarankan menyala?",
-      "Apakah forecast pakai Open-Meteo?"
+      "Apakah forecast pakai prakiraan musiman?"
     ]},
-    { id: "keterbatasan", label: "Keterbatasan & viva", desc: "Asumsi, batas model, dan pertanyaan kritis dosen.", contoh: [
+    { id: "keterbatasan", label: "Keterbatasan & kelebihan", desc: "Asumsi, batas, kelebihan, dan pertanyaan kritis dosen.", contoh: [
+      "Apa kelebihan model ini?",
       "Apa keterbatasan model?",
       "Bisa dipakai di daerah lain?",
       "Apakah hasilnya jaminan?",
@@ -316,9 +317,9 @@
     },
     {
       id: "forecast", topik: "data", tab: { href: "index.html#tanam", label: "Buka Kelayakan Tanam" },
-      judul: "Forecast Open-Meteo",
-      kunci: ["forecast", "prakiraan cuaca", "open meteo", "open-meteo", "prakiraan 7 hari", "cuaca hari ini", "prediksi cuaca", "ramalan cuaca", "prakiraan", "live forecast", "pakai open meteo"],
-      jawab: "Tab **Kelayakan Tanam** memakai **prakiraan 7 hari Open-Meteo** (model ICON/GFS). Tujuh hari pertama dipetakan ke kolom model (suhu = rerata Tmax/Tmin; lama = sunshine_duration/3600; angin 10 m), lalu hari ke-8 sampai matang memakai klimatologi ERA5-Land (siklus 107 hari).\n\nFitur ini butuh internet; kalau tidak tersambung, halaman tetap memakai data bawaan. Hasilnya dukungan keputusan, bukan jaminan panen."
+      judul: "Forecast Open-Meteo: 7 hari + klimatologi",
+      kunci: ["forecast", "prakiraan cuaca", "open meteo", "open-meteo", "prakiraan 7 hari", "cuaca hari ini", "prediksi cuaca", "ramalan cuaca", "prakiraan", "live forecast", "pakai open meteo", "prakiraan musiman", "forecast musiman", "seasonal forecast", "seasonal", "weather forecast api", "api forecast", "16 hari", "data cuaca seluruhnya", "seluruh data cuaca", "prakiraan musiman open meteo"],
+      jawab: "Tab **Kelayakan Tanam** memakai **Weather Forecast API Open-Meteo** (`api.open-meteo.com/v1/forecast`) dengan `forecast_days=7` — jadi **7 hari pertama** adalah forecast nyata (model ICON/GFS; suhu Tmax/Tmin, hujan, RH, angin, radiasi, sunshine duration). API ini sebenarnya bisa sampai 16 hari, tetapi aplikasi meminta 7 hari; itulah sebabnya tabel dan kartu cuaca hanya menampilkan 7 hari.\n\n**Bukan Seasonal Forecast API.** Prakiraan musiman Open-Meteo (`seasonal-api.open-meteo.com`, hingga sekitar 7 bulan) belum dipakai di versi ini. Yang disebut 'lanjutan musim' di panel proyeksi adalah **klimatologi ERA5-Land** dari `weather_data.js` (siklus 107 hari) untuk hari ke-8 sampai tanaman matang (972 °C·hari). Data kalibrasi, validasi, dan risiko 1996–2025 juga ERA5-Land (`weather_history.js`), bukan forecast.\n\nJadi tidak seluruh data cuaca berasal dari forecast: hanya 7 hari pertama; sisanya klimatologi. Fitur forecast butuh internet; tanpa koneksi halaman memakai data bawaan. Hasilnya dukungan keputusan, bukan jaminan panen."
     },
 
     /* ======================= HASIL & ANGKA ======================= */
@@ -482,13 +483,13 @@
       id: "kelayakan-tanam", topik: "tanam", tab: { href: "index.html#tanam", label: "Buka Kelayakan Tanam" },
       judul: "Skor kelayakan tanam",
       kunci: ["kelayakan tanam", "skor kelayakan", "skor harian", "kapan tanam", "tanggal tanam", "waktu tanam", "sangat cocok", "kurang cocok", "tidak cocok", "skor mingguan", "rekomendasi tanam", "kapan mulai tanam", "skor tanam"],
-      jawab: "Tab **Kelayakan Tanam** memberi skor harian (0–100): 0,45 suhu + 0,25 hujan + 0,20 RH + 0,10 angin.\n- Suhu optimum 18–26 °C; Tmax > 32 °C dibatasi 45 (risiko gugur bunga).\n- Hujan ideal ≤ 5 mm/hari; 5–20 sedang; > 40 mm berat.\n- RH optimum 60–85%; angin ideal ≤ 20 km/jam.\n\nSkor mingguan = rata-rata skor harian dikoreksi total hujan 7 hari (kurang dari 10 mm: −15; 60–120 mm: −5; lebih dari 120 mm: −12; lebih dari 150 mm: −20). Kategori: ≥ 80 Sangat Cocok · 60–79 Cocok · 40–59 Kurang Cocok · < 40 Tidak Cocok."
+      jawab: "Tab **Kelayakan Tanam** memberi skor harian (0–100): 0,45 suhu + 0,25 hujan + 0,20 RH + 0,10 angin.\n- Suhu optimum 18–26 °C; Tmax > 32 °C dibatasi 45 (risiko gugur bunga).\n- Hujan ideal ≤ 5 mm/hari; 5–20 sedang; > 40 mm berat.\n- RH optimum 60–85%; angin ideal ≤ 20 km/jam.\n\nSkor mingguan = rata-rata skor harian dikoreksi total hujan 7 hari (kurang dari 10 mm: −15; 60–120 mm: −5; lebih dari 120 mm: −12; lebih dari 150 mm: −20). Kategori: ≥ 80 Sangat Cocok · 60–79 Cocok · 40–59 Kurang Cocok · < 40 Tidak Cocok.\n\nSumber cuaca skor: 7 hari pertama dari **Weather Forecast API Open-Meteo** (`forecast_days=7`), bukan Seasonal Forecast API; hari ke-8+ proyeksi memakai klimatologi ERA5-Land."
     },
     {
       id: "proyeksi-forecast", topik: "tanam", tab: { href: "index.html#tanam", label: "Buka Kelayakan Tanam" },
       judul: "Proyeksi panen bila tanam hari ini",
       kunci: ["proyeksi panen", "proyeksi bila tanam", "proyeksi tanam hari ini", "prediksi hasil hari ini", "proyeksi hari ini", "estimasi produksi", "prediksi panen", "proyeksi bila tanam hari ini"],
-      jawab: "Panel **Proyeksi panen bila tanam hari ini** memakai 7 hari pertama forecast Open-Meteo lalu melanjutkan dengan klimatologi ERA5-Land sampai matang (972 °C·hari). Estimasi produksi = hasil polong segar model (ton/ha) x luas lahan Anda, dibanding produktivitas Anda tahun 2024 x luas yang sama.\n\nDukungan keputusan, bukan jaminan — selalu padukan dengan pengamatan lapangan."
+      jawab: "Panel **Proyeksi panen bila tanam hari ini** memakai 7 hari pertama **Weather Forecast API Open-Meteo** (`forecast_days=7`, bukan Seasonal Forecast API) lalu melanjutkan dengan klimatologi ERA5-Land sampai matang (972 °C·hari). Estimasi produksi = hasil polong segar model (ton/ha) x luas lahan Anda, dibanding produktivitas Anda tahun 2024 x luas yang sama.\n\nDukungan keputusan, bukan jaminan — selalu padukan dengan pengamatan lapangan."
     },
     {
       id: "saran-otomatis", topik: "tanam", tab: { href: "index.html#rescue", label: "Buka Penyelamatan Panen" },
@@ -504,6 +505,12 @@
     },
 
     /* ======================= KETERBATASAN & VIVA ======================= */
+    {
+      id: "kelebihan-model", topik: "keterbatasan",
+      judul: "Apa kelebihan model ini?",
+      kunci: ["kelebihan model", "kelebihan", "keunggulan model", "keunggulan", "kekuatan model", "kekuatan", "apa kelebihannya", "apa keunggulannya", "kelebihan model ini", "keunggulan model ini", "kenapa model ini bagus", "mengapa model ini bagus", "model ini bagus", "kelebihan simulator", "kelebihan aplikasi", "nilai plus model", "plus model", "keunggulan simulator", "kenapa pilih model ini", "mengapa pakai model ini", "kelebihan pendekatan", "keunggulan pendekatan", "model ini lebih baik"],
+      jawab: "Kelebihan utama model simulasi buncis ini:\n- **Berbasis proses & transparan**: bukan machine learning kotak hitam — pertumbuhan dihitung dari Thermal Unit 972 °C·hari, neraca air (FAO-56, WDF), RUE 1,52 g/MJ, partisi asimilat, dan cekaman panas. Setiap angkanya bisa ditelusuri dan diaudit.\n- **Teruji terhadap data BPS**: kalibrasi n=6 (RMSE 0,2555 t/ha; R² 0,633; galat 3,38%), validasi n=3 (RMSE 0,1954; R² 0,835; galat 3,16%), LOO-CV (RMSE 0,3030; R² 0,483; galat 3,86%), dan validasi maju (RMSE 0,1007; R² 0,952).\n- **Mengalahkan baseline**: di LOO, RMSE model proses 0,303 vs klimatologi 0,506, persistence 0,920, dan rata-rata 3 tahun 0,643. (Uji pasangan p=0,23 — belum signifikan statistik karena sampel kecil.)\n- **Responsif untuk eksplorasi skenario**: M0–M4, what-if suhu/CO₂/tanggal tanam/irigasi, 16 kombinasi tuas adaptasi, ekonomi, dan risiko Monte Carlo 500 undian.\n- **Ringan, deterministik, dan offline**: hasil konsisten (selisih numerik ~10⁻¹⁴), inti model tanpa API key maupun internet, serta memakai data 30 tahun (1996–2025).\n\nKelebihan ini tetap perlu dibaca bersama keterbatasan model (satu lokasi, sampel tahun kecil, hama belum dimodelkan). Hasilnya dukungan keputusan, bukan jaminan panen."
+    },
     {
       id: "keterbatasan", topik: "keterbatasan",
       judul: "Apa keterbatasan model?",
