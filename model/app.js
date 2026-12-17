@@ -333,10 +333,14 @@ function renderDocParam() {
     PARAM_DOC.map(r => `<tr><td class="num" style="color:#0f3d2e;font-weight:700">${r[0]}</td><td class='num'>${r[1]}</td><td>${r[2]}</td><td class='font-semibold' style='color:#2D6A4F'>${r[3]}</td><td style="white-space:normal;min-width:260px;line-height:1.5">${r[4]}</td></tr>`).join("") + "</tbody></table>";
 }
 
-/* ================= MODUL OPEN-METEO ================= */
-const OM_URL = "https://api.open-meteo.com/v1/forecast";
+/* ================= MODUL OPEN-METEO (SEASONAL FORECAST) ================= */
+const OM_URL = "https://seasonal-api.open-meteo.com/v1/seasonal";
+const OM_MODEL = "ecmwf_seas5_ensemble_mean";
 const GEO_URL = "https://geocoding-api.open-meteo.com/v1/search";
-const DAILY_VARS = "temperature_2m_max,temperature_2m_min,precipitation_sum,precipitation_probability_max,relative_humidity_2m_mean,windspeed_10m_max,shortwave_radiation_sum,sunshine_duration,et0_fao_evapotranspiration,weather_code";
+const DAILY_VARS = "temperature_2m_max,temperature_2m_min,precipitation_sum,relative_humidity_2m_mean,windspeed_10m_max,shortwave_radiation_sum,sunshine_duration,et0_fao_evapotranspiration,weather_code";
+const FC_HARI = 215;       // horizon Seasonal Forecast API ≈ 7 bulan
+const FC_TAMPIL = 7;       // hari yang ditampilkan di kartu, grafik, dan skor mingguan
+const FC_CACHE = "buncis_fc_seasonal";
 
 function weatherIcon(code, size = 44) {
   // kode WMO -> ikon CSS beranimasi
@@ -378,8 +382,9 @@ function muatInput() {
   try {
     const s = JSON.parse(localStorage.getItem("buncis_inputs") || "null");
     if (s) { $("inpLuas").value = s.luas ?? 1; $("inpProd24").value = s.prod24 ?? 7; $("inpLat").value = s.lat ?? -7.731; $("inpLon").value = s.lon ?? 110.354; }
-    const fc = JSON.parse(localStorage.getItem("buncis_fc") || "null");
-    if (fc) state.fc = fc;
+    const fc = JSON.parse(localStorage.getItem(FC_CACHE) || "null");
+    if (fc && fc.sumber === "seasonal" && Array.isArray(fc.daily) && fc.daily.length >= 60) state.fc = fc;
+    try { localStorage.removeItem("buncis_fc"); } catch (e) { /* cache 7 hari lama tidak dipakai lagi */ }
   } catch (e) { /* abaikan cache rusak */ }
 }
 async function fetchForecast() {
@@ -387,35 +392,45 @@ async function fetchForecast() {
   state.fcLoading = true;
   const btn = $("btnFetch"); const asli = btn.innerHTML;
   btn.innerHTML = `<span class="spin"></span> Mengunduh…`; btn.disabled = true;
-  $("fcStatus").textContent = "Menghubungi api.open-meteo.com…";
+  $("fcStatus").textContent = "Menghubungi seasonal-api.open-meteo.com…";
   const lat = parseFloat($("inpLat").value), lon = parseFloat($("inpLon").value);
   if (state.fc && (Math.abs(state.fc.loc.lat - lat) > 1e-6 || Math.abs(state.fc.loc.lon - lon) > 1e-6))
     state.fc = { ...state.fc, loc: { nama: `${lat.toFixed(2)}, ${lon.toFixed(2)}`, lat, lon } };
   try {
-    const u = `${OM_URL}?latitude=${lat}&longitude=${lon}&daily=${DAILY_VARS}&current=temperature_2m,relative_humidity_2m,wind_speed_10m,weather_code,precipitation&timezone=auto&forecast_days=7`;
+    const u = `${OM_URL}?latitude=${lat}&longitude=${lon}&daily=${DAILY_VARS}&timezone=auto&forecast_days=${FC_HARI}&models=${OM_MODEL}`;
     const r = await fetch(u);
     if (!r.ok) throw new Error("HTTP " + r.status);
     const j = await r.json();
+    if (j.error) throw new Error(j.reason || "API error");
     const d = j.daily;
+    if (!d || !Array.isArray(d.time) || !d.time.length) throw new Error("data harian kosong");
     const daily = d.time.map((t, i) => ({
-      date: t, tmax: d.temperature_2m_max[i], tmin: d.temperature_2m_min[i],
-      rain: d.precipitation_sum[i] ?? 0, prob: d.precipitation_probability_max?.[i] ?? null,
-      rh: d.relative_humidity_2m_mean?.[i] ?? 70, wind: d.windspeed_10m_max?.[i] ?? 2,
+      date: t, tmax: d.temperature_2m_max?.[i] ?? 0, tmin: d.temperature_2m_min?.[i] ?? 0,
+      rain: d.precipitation_sum?.[i] ?? 0, prob: null,
+      rh: d.relative_humidity_2m_mean?.[i] ?? 70, wind: d.windspeed_10m_max?.[i] ?? 0,
       ssrd: d.shortwave_radiation_sum?.[i] ?? null, sun: d.sunshine_duration?.[i] ?? null,
       et0: d.et0_fao_evapotranspiration?.[i] ?? null, code: d.weather_code?.[i] ?? 2
     }));
+    const d0 = daily[0];
     state.fc = {
+      sumber: "seasonal", model: "ECMWF SEAS5 ensemble mean", horizonHari: daily.length,
       loc: { nama: state.fc?.loc?.nama || `${lat.toFixed(2)}, ${lon.toFixed(2)}`, lat, lon },
-      fetchedAt: new Date().toISOString(), current: j.current, daily
+      fetchedAt: new Date().toISOString(),
+      current: {
+        temperature_2m: +((d0.tmax + d0.tmin) / 2).toFixed(1),
+        relative_humidity_2m: d0.rh, wind_speed_10m: d0.wind,
+        weather_code: d0.code, precipitation: d0.rain
+      },
+      daily
     };
-    localStorage.setItem("buncis_fc", JSON.stringify(state.fc));
-    $("fcStatus").innerHTML = `✓ Diunduh ${new Date(state.fc.fetchedAt).toLocaleString("id-ID")} · zona waktu ${j.timezone} · sumber Open-Meteo (ICON/GFS).`;
-    toast("Forecast 7 hari berhasil diunduh dari Open-Meteo", "info");
+    localStorage.setItem(FC_CACHE, JSON.stringify(state.fc));
+    $("fcStatus").innerHTML = `✓ Diunduh ${new Date(state.fc.fetchedAt).toLocaleString("id-ID")} · zona waktu ${j.timezone} · sumber Open-Meteo Seasonal Forecast API (ECMWF SEAS5 ensemble mean, ${daily.length} hari ≈ 7 bulan).`;
+    toast("Forecast musiman 7 bulan berhasil diunduh dari Open-Meteo", "info");
     renderForecast();
     if (state.rescue && state.rescue.sumber === "fc" && !$("tabRescue").classList.contains("hidden")) runRescue();
   } catch (e) {
     $("fcStatus").textContent = "✗ Gagal mengunduh (" + e.message + "). " + (state.fc ? "Menampilkan cache terakhir." : "Periksa koneksi internet, lalu coba lagi.");
-    toast("Gagalunduh Open-Meteo: " + e.message, "err");
+    toast("Gagal unduh Open-Meteo: " + e.message, "err");
     if (state.fc) renderForecast();
   } finally { state.fcLoading = false; btn.innerHTML = asli; btn.disabled = false; }
 }
@@ -438,30 +453,25 @@ async function cariLokasi() {
     });
   } catch (e) { $("hasilCari").innerHTML = `<span class="text-[11px] text-red-600">Geocoding gagal: ${e.message}</span>`; }
 }
-function rowsHybrid(fc) {
-  const rows = fc.daily.map(d => ({
+function rowsForecast(fc) {
+  return fc.daily.map(d => ({
     tgl: d.date, suhu: (d.tmax + d.tmin) / 2, rh: d.rh, ch: d.rain, angin: d.wind,
     ssrd_mj: d.ssrd ?? undefined, lama: d.sun != null ? d.sun / 3600 : undefined
   }));
-  const akhir = new Date(fc.daily.at(-1).date + "T00:00:00Z");
-  for (let i = 1; i <= 110; i++) {
-    const b = WEATHER_DATA[(i - 1) % WEATHER_DATA.length];
-    rows.push({ tgl: new Date(akhir.getTime() + i * 86400000).toISOString().slice(0, 10), suhu: b[1], rh: b[2], ch: b[3], angin: b[4], ssrd_mj: b[5], lama: b[6] });
-  }
-  return rows;
 }
 function renderForecast() {
   const fc = state.fc; if (!fc) return;
   $("fcWrap").classList.remove("hidden");
-  $("fcLoc").textContent = `${fc.loc.nama} (${fc.loc.lat.toFixed(3)}, ${fc.loc.lon.toFixed(3)})`;
-  // cuaca saat ini
+  $("fcLoc").textContent = `${fc.loc.nama} (${fc.loc.lat.toFixed(3)}, ${fc.loc.lon.toFixed(3)}) · forecast musiman ${fc.daily.length} hari`;
+  // cuaca hari ini
   const c = fc.current || {};
   $("curIcon").outerHTML = weatherIcon(c.weather_code ?? 2, 52).replace('class="wi"', 'class="wi" id="curIcon"');
   $("curTeks").textContent = (c.temperature_2m ?? "–") + " °C";
-  $("curDetail").textContent = `${WMO_LABEL(c.weather_code ?? 2)} · RH ${c.relative_humidity_2m ?? "–"}% · angin ${c.wind_speed_10m ?? "–"} km/j`;
-  // skor & verdict
-  const skor = fc.daily.map(skorHari);
-  const totalRain = fc.daily.reduce((a, d) => a + d.rain, 0);
+  $("curDetail").textContent = `${WMO_LABEL(c.weather_code ?? 2)} · RH ${c.relative_humidity_2m ?? "–"}% · angin ${c.wind_speed_10m ?? "–"} km/j · rerata Tmax/Tmin hari ini`;
+  // skor & verdict: 7 hari pertama dari forecast musiman
+  const tampil = fc.daily.slice(0, FC_TAMPIL);
+  const skor = tampil.map(skorHari);
+  const totalRain = tampil.reduce((a, d) => a + d.rain, 0);
   let overall = Math.round(skor.reduce((a, s) => a + s.skor, 0) / skor.length);
   const notes = [];
   if (totalRain < 10) { overall -= 15; notes.push(`Hujan 7 hari hanya ${totalRain.toFixed(1)} mm (<10 mm) — defisit air awal pertumbuhan; pertimbangkan irigasi.`); }
@@ -469,11 +479,11 @@ function renderForecast() {
   else if (totalRain > 120) { overall -= 12; notes.push(`Hujan 7 hari ${totalRain.toFixed(0)} mm (>120 mm) — tanah jenuh air; wajib bedengan & drainase lancar sebelum tanam.`); }
   else if (totalRain > 60) { overall -= 5; notes.push(`Hujan 7 hari ${totalRain.toFixed(0)} mm (60–120 mm) — cukup basah; pastikan drainase bedengan agar perkecambahan tidak busuk.`); }
   else notes.push(`Total hujan 7 hari ${totalRain.toFixed(1)} mm — pasokan air awal musim memadai (kebutuhan ±20–40 mm/minggu).`);
-  const panas = fc.daily.filter(d => d.tmax > 32).length;
+  const panas = tampil.filter(d => d.tmax > 32).length;
   if (panas) notes.push(`${panas} hari bersuhu maks >32 °C — risiko gugur bunga & polong muda [ASUMSI ambang].`);
-  const dingin = fc.daily.filter(d => (d.tmax + d.tmin) / 2 < 15).length;
+  const dingin = tampil.filter(d => (d.tmax + d.tmin) / 2 < 15).length;
   if (dingin) notes.push(`${dingin} hari bersuhu rerata <15 °C — pertumbuhan melambat (Tb = 6,8 °C).`);
-  const rhAvg = fc.daily.reduce((a, d) => a + d.rh, 0) / 7;
+  const rhAvg = tampil.reduce((a, d) => a + d.rh, 0) / tampil.length;
   notes.push(`RH rerata ${rhAvg.toFixed(0)}% (optimum buncis 60–85%); RH tinggi + hujan berturut-turut menaikkan risiko antraknosa.`);
   overall = Math.max(0, Math.min(100, overall));
   const [vl, vc] = overall >= 80 ? ["Sangat Cocok", "#2D6A4F"] : overall >= 60 ? ["Cocok", "#40916C"] : overall >= 40 ? ["Kurang Cocok", "#D97706"] : ["Tidak Cocok", "#DC2626"];
@@ -481,14 +491,14 @@ function renderForecast() {
   const arc = $("gaugeArc");
   arc.style.stroke = vc; arc.style.strokeDashoffset = 314.16 * (1 - overall / 100);
   $("gaugeVal").textContent = overall;
-  // jendela tanam terbaik (3 hari berturut)
+  // jendela tanam terbaik (3 hari berturut pada 7 hari pertama)
   let best = 0, bi = 0;
   for (let i = 0; i + 2 < skor.length; i++) { const s = skor[i].skor + skor[i + 1].skor + skor[i + 2].skor; if (s > best) { best = s; bi = i; } }
   const fmt = d => new Date(d + "T00:00:00").toLocaleDateString("id-ID", { day: "numeric", month: "short" });
-  $("windowSaran").textContent = `Jendela tanam terbaik: ${fmt(fc.daily[bi].date)} – ${fmt(fc.daily[bi + 2].date)} (skor ${Math.round(best / 3)}/100).`;
+  $("windowSaran").textContent = `Jendela tanam terbaik (7 hari pertama): ${fmt(tampil[bi].date)} – ${fmt(tampil[bi + 2].date)} (skor ${Math.round(best / 3)}/100).`;
   $("fcNotes").innerHTML = notes.map(n => `<li>${n}</li>`).join("");
-  // kartu harian
-  $("dayCards").innerHTML = fc.daily.map((d, i) => {
+  // kartu harian (7 hari pertama)
+  $("dayCards").innerHTML = tampil.map((d, i) => {
     const s = skor[i];
     const scoreClass = s.skor >= 80 ? "s-great" : s.skor >= 60 ? "s-good" : s.skor >= 40 ? "s-mid" : "s-low";
     return `<div class="daycard ${scoreClass}" style="animation-delay:${i * 70}ms">
@@ -496,26 +506,26 @@ function renderForecast() {
       <div class="flex justify-center my-1">${weatherIcon(d.code, 40)}</div>
       <p class="text-[9.5px] text-slate-500">${WMO_LABEL(d.code)}</p>
       <p class="num font-extrabold text-sm mt-1"><span style="color:#DC2626">${d.tmax.toFixed(0)}°</span> <span style="color:#0369A1">${d.tmin.toFixed(0)}°</span></p>
-      <p class="num text-[10px]" style="color:#0284C7">💧 ${d.rain.toFixed(1)} mm${d.prob != null ? ` · ${d.prob}%` : ""}</p>
+      <p class="num text-[10px]" style="color:#0284C7">💧 ${d.rain.toFixed(1)} mm</p>
       <p class="text-[9px] text-slate-500 num">RH ${d.rh.toFixed(0)}% · ${d.wind.toFixed(0)} km/j</p>
       <div class="mt-1.5">${badgeSkor(s.skor)}</div>
       <p class="num text-[10.5px] font-bold mt-0.5" style="color:${vc}">${s.skor}/100</p>
     </div>`;
   }).join("");
-  // grafik forecast
+  // grafik forecast (7 hari pertama)
   const o = OPT("Suhu (°C)", "Tanggal");
   o.scales.y1 = { position: "right", title: { display: true, text: "Curah hujan (mm)", font: { size: 10 } }, grid: { drawOnChartArea: false }, beginAtZero: true };
-  chart("c5", { type: "bar", data: { labels: fc.daily.map(d => fmt(d.date)), datasets: [
-    { type: "bar", label: "Curah hujan (mm)", data: fc.daily.map(d => d.rain), backgroundColor: "rgba(2,132,199,.45)", borderColor: "#0284C7", borderWidth: 1, borderRadius: 5, yAxisID: "y1" },
-    { type: "line", label: "T maks (°C)", data: fc.daily.map(d => d.tmax), borderColor: "#DC2626", backgroundColor: "#DC2626", pointRadius: 3, borderWidth: 2, tension: .3, yAxisID: "y" },
-    { type: "line", label: "T min (°C)", data: fc.daily.map(d => d.tmin), borderColor: "#0369A1", backgroundColor: "#0369A1", pointRadius: 3, borderWidth: 2, tension: .3, yAxisID: "y" },
-    { type: "line", label: "T rerata (°C)", data: fc.daily.map(d => (d.tmax + d.tmin) / 2), borderColor: "#D97706", borderDash: [5, 4], pointRadius: 0, borderWidth: 1.5, yAxisID: "y" }] }, options: o });
-  // proyeksi model hybrid
+  chart("c5", { type: "bar", data: { labels: tampil.map(d => fmt(d.date)), datasets: [
+    { type: "bar", label: "Curah hujan (mm)", data: tampil.map(d => d.rain), backgroundColor: "rgba(2,132,199,.45)", borderColor: "#0284C7", borderWidth: 1, borderRadius: 5, yAxisID: "y1" },
+    { type: "line", label: "T maks (°C)", data: tampil.map(d => d.tmax), borderColor: "#DC2626", backgroundColor: "#DC2626", pointRadius: 3, borderWidth: 2, tension: .3, yAxisID: "y" },
+    { type: "line", label: "T min (°C)", data: tampil.map(d => d.tmin), borderColor: "#0369A1", backgroundColor: "#0369A1", pointRadius: 3, borderWidth: 2, tension: .3, yAxisID: "y" },
+    { type: "line", label: "T rerata (°C)", data: tampil.map(d => (d.tmax + d.tmin) / 2), borderColor: "#D97706", borderDash: [5, 4], pointRadius: 0, borderWidth: 1.5, yAxisID: "y" }] }, options: o });
+  // proyeksi model: seluruh horizon forecast musiman sampai matang
   const luas = Math.max(0.01, parseFloat($("inpLuas").value) || 1);
   const prod24 = Math.max(0.1, parseFloat($("inpProd24").value) || 7);
   let projHtml;
   try {
-    const prep = preprocessWeather(rowsHybrid(fc));
+    const prep = preprocessWeather(rowsForecast(fc));
     const res = simulasiBuncis(prep, state.params, new Date(fc.daily[0].date + "T00:00:00Z"), 0, 1);
     if (!res) throw new Error("belum matang");
     const ak = res.harian.at(-1);
@@ -523,23 +533,26 @@ function renderForecast() {
     const est = segar * luas, base24 = prod24 * luas, delta = (segar / prod24 - 1) * 100;
     projHtml =
       kpiCard("", UI_ICONS.calendar, "Umur panen proyeksi", ak.HST + " HST", "tanam " + fmt(fc.daily[0].date)) +
-      kpiCard("k-red", UI_ICONS.bean, "Polong segar proyeksi", segar.toFixed(2) + " t/ha", "model + forecast Open-Meteo") +
+      kpiCard("k-red", UI_ICONS.bean, "Polong segar proyeksi", segar.toFixed(2) + " t/ha", `model + forecast musiman SEAS5 (${fc.daily.length} hari)`) +
       kpiCard("k-amber", UI_ICONS.wheat, "Estimasi produksi Anda", est.toFixed(2) + " ton", `= ${segar.toFixed(2)} t/ha × ${luas} ha`) +
       kpiCard(delta >= 0 ? "k-valid" : "k-red", UI_ICONS.scale, "vs capaian 2024 Anda", (delta >= 0 ? "+" : "") + delta.toFixed(1) + "%", `2024: ${base24.toFixed(2)} ton (${prod24} t/ha × ${luas} ha)`);
   } catch (e) {
     projHtml = `<div class="col-span-full text-amber-700 bg-amber-50 border border-amber-200 rounded-xl p-3 text-xs">Proyeksi model tidak dapat dihitung (${e.message}). Skor kelayakan di atas tetap berlaku.</div>`;
   }
   $("projCards").innerHTML = projHtml;
-  // tabel forecast
+  // tabel forecast: seluruh horizon forecast musiman
   const cols = ["Tanggal", "Cuaca", "Tmaks", "Tmin", "CH_mm", "Prob_%", "RH_%", "Angin_km/j", "SSRD_MJ", "ET0_mm", "Skor", "Kategori"];
   $("tblForecast").innerHTML = "<table class='data-table'><thead><tr>" + cols.map(c => `<th>${c}</th>`).join("") + "</tr></thead><tbody>" +
-    fc.daily.map((d, i) => `<tr><td class='num'>${d.date}</td><td>${WMO_LABEL(d.code)}</td><td class='num'>${d.tmax}</td><td class='num'>${d.tmin}</td><td class='num'>${d.rain}</td><td class='num'>${d.prob ?? "–"}</td><td class='num'>${d.rh}</td><td class='num'>${d.wind}</td><td class='num'>${d.ssrd ?? "–"}</td><td class='num'>${d.et0 ?? "–"}</td><td class='num font-bold'>${skor[i].skor}</td><td>${badgeSkor(skor[i].skor)}</td></tr>`).join("") + "</tbody></table>";
+    fc.daily.map(d => {
+      const s = skorHari(d);
+      return `<tr><td class='num'>${d.date}</td><td>${WMO_LABEL(d.code)}</td><td class='num'>${d.tmax}</td><td class='num'>${d.tmin}</td><td class='num'>${d.rain}</td><td class='num'>–</td><td class='num'>${d.rh}</td><td class='num'>${d.wind}</td><td class='num'>${d.ssrd ?? "–"}</td><td class='num'>${d.et0 ?? "–"}</td><td class='num font-bold'>${s.skor}</td><td>${badgeSkor(s.skor)}</td></tr>`;
+    }).join("") + "</tbody></table>";
 }
 function exportForecast() {
   const fc = state.fc; if (!fc) return;
   const cols = ["tanggal", "cuaca", "tmax_c", "tmin_c", "ch_mm", "prob_hujan_pct", "rh_pct", "angin_kmj", "ssrd_mj", "et0_mm", "skor", "kategori"];
-  const rows = fc.daily.map((d, i) => { const s = skorHari(d); return [d.date, WMO_LABEL(d.code), d.tmax, d.tmin, d.rain, d.prob ?? "", d.rh, d.wind, d.ssrd ?? "", d.et0 ?? "", s.skor, s.skor >= 80 ? "Sangat Cocok" : s.skor >= 60 ? "Cocok" : s.skor >= 40 ? "Kurang Cocok" : "Tidak Cocok"].join(","); });
-  unduh("forecast_7hari.csv", [cols.join(",")].concat(rows));
+  const rows = fc.daily.map((d) => { const s = skorHari(d); return [d.date, WMO_LABEL(d.code), d.tmax, d.tmin, d.rain, "", d.rh, d.wind, d.ssrd ?? "", d.et0 ?? "", s.skor, s.skor >= 80 ? "Sangat Cocok" : s.skor >= 60 ? "Cocok" : s.skor >= 40 ? "Kurang Cocok" : "Tidak Cocok"].join(","); });
+  unduh(`forecast_musiman_${fc.daily.length}hari.csv`, [cols.join(",")].concat(rows));
 }
 
 /* ---------------- render gabungan & reveal ---------------- */
@@ -585,13 +598,14 @@ function syncRescueUI() {
 
 function rescuePrep() {
   if (state.rescue.sumber === "fc" && state.fc)
-    return { prep: preprocessWeather(rowsHybrid(state.fc)), tgl: new Date(state.fc.daily[0].date + "T00:00:00Z"), live: true };
+    return { prep: preprocessWeather(rowsForecast(state.fc)), tgl: new Date(state.fc.daily[0].date + "T00:00:00Z"), live: true };
   return { prep: state.prep, tgl: state.tglTanam, live: false };
 }
 function saranTuas(fc) {
-  const totalRain = fc.daily.reduce((a, d) => a + d.rain, 0);
-  const panas = fc.daily.filter(d => d.tmax > 32).length;
-  const rhAvg = fc.daily.reduce((a, d) => a + d.rh, 0) / fc.daily.length;
+  const tujuh = fc.daily.slice(0, FC_TAMPIL);
+  const totalRain = tujuh.reduce((a, d) => a + d.rain, 0);
+  const panas = tujuh.filter(d => d.tmax > 32).length;
+  const rhAvg = tujuh.reduce((a, d) => a + d.rh, 0) / tujuh.length;
   const kering = totalRain < 20, basah = totalRain > 120;
   const s = { mulsa: kering || basah || panas > 0, dosis: 97.9, jadwal: "sinkron_TU76", irig: totalRain < 25, pht: panas > 0 || (rhAvg > 85 && totalRain > 60) };
   const alasan = [
@@ -605,7 +619,7 @@ function saranTuas(fc) {
 async function bukaRescue() {
   if (state.rescue.sumber === "fc" && !state.fc) {
     await fetchForecast();
-    if (!state.fc) { state.rescue.sumber = "klim"; syncRescueUI(); simpanRescue(); toast("Forecast tidak tersedia; kembali ke klimatologi 2024.", "err"); }
+    if (!state.fc) { state.rescue.sumber = "klim"; syncRescueUI(); simpanRescue(); toast("Forecast musiman tidak tersedia; kembali ke klimatologi 2024.", "err"); }
   }
   runRescue();
 }
@@ -614,7 +628,7 @@ function runRescue() {
   const r = state.rescue;
   if (r.sumber === "fc" && !state.fc) {
     state.rescueHasil = null; state.kombList = null;
-    $("rescueKPI").innerHTML = `<div class="col-span-full text-sky-800 p-4 bg-sky-50 rounded-xl border border-sky-200 text-xs font-semibold">Forecast Open-Meteo belum tersedia. Klik "↻ Perbarui" atau kembali ke 📚 Klimatologi 2024.</div>`;
+    $("rescueKPI").innerHTML = `<div class="col-span-full text-sky-800 p-4 bg-sky-50 rounded-xl border border-sky-200 text-xs font-semibold">Forecast musiman Open-Meteo belum tersedia. Klik "↻ Perbarui" atau kembali ke 📚 Klimatologi 2024.</div>`;
     $("rescueMeta").innerHTML = ""; $("tblEkon").innerHTML = ""; $("tblKomb").innerHTML = ""; $("ekonDaerah").textContent = "";
     return;
   }
@@ -639,11 +653,11 @@ function renderRescue() {
   $("resFcInfo").classList.toggle("hidden", !live);
   $("resSaranWrap").classList.toggle("hidden", !(live && state.fc));
   if (live && state.fc) {
-    $("resFcTeks").innerHTML = `Tanam = <b>${state.fc.daily[0].date}</b> (hari pertama forecast) · 7 hari live Open-Meteo ${state.fc.loc.nama} · hari ke-8+ klimatologi ERA5-Land <i>[ASUMSI]</i> · diunduh ${new Date(state.fc.fetchedAt).toLocaleString("id-ID")}. Tanggal tanam panel kiri tidak dipakai; anomali ΔT/CH berlaku di atas forecast.`;
+    $("resFcTeks").innerHTML = `Tanam = <b>${state.fc.daily[0].date}</b> (hari pertama forecast) · forecast musiman SEAS5 Open-Meteo ${state.fc.loc.nama} (${state.fc.daily.length} hari ≈ 7 bulan, seluruhnya forecast) · diunduh ${new Date(state.fc.fetchedAt).toLocaleString("id-ID")}. Tanggal tanam panel kiri tidak dipakai; anomali ΔT/CH berlaku di atas forecast.`;
     $("resSaran").innerHTML = saranTuas(state.fc).alasan.map(a => `<li>${a}</li>`).join("");
   }
   $("rescueMeta").innerHTML = [
-    live ? `🛰 Forecast live · tanam ${fmtTgl(tgl.toISOString().slice(0, 10))}` : `📚 Klimatologi 2024 · tanam ${fmtTgl(tgl.toISOString().slice(0, 10))}`,
+    live ? `🛰 Forecast musiman live · tanam ${fmtTgl(tgl.toISOString().slice(0, 10))}` : `📚 Klimatologi 2024 · tanam ${fmtTgl(tgl.toISOString().slice(0, 10))}`,
     `🌱 Pupuk masuk: <b>${m.hstPupuk} HST</b> (TU ${m.tuPupuk.toFixed(0)} °C·hari)`,
     `⏱ Faktor sinkron: <b>${m.faktorSinkron.toFixed(3)}</b>`,
     `💧 Irigasi: <b>${m.nIrigasi}×</b> · ${m.totalIrigasi_mm.toFixed(1)} mm`,
@@ -747,7 +761,7 @@ function exportRescueEkon() {
   const pairs = [["Polong_segar_ton_ha", "yK", "yR"], ["Produksi_kg", "kgK", "kgR"], ["Bersih_Rp", "netK", "netR"], ["Risiko_jatuh_pct", "risikoK", "risikoR"], ["p5_Rp", "p5K", "p5R"], ["Runoff_mm", "runoffK", "runoffR"], ["WDF_bunga_polong", "wdfK", "wdfR"], ["HST", "hstK", "hstR"], ["Daerah_ton", "daerahK", "daerahR"]];
   const lines = ["Metrik,Konvensional,Paket_Anda"].concat(pairs.map(([n, a, b]) => `${n},${ev[a]},${ev[b]}`));
   lines.push(`Biaya_dasar_Rp,${ev.biayaDasar},${ev.biayaDasar}`, `Biaya_adaptasi_Rp,0,${ev.biayaAdapt}`, `Ambang_jatuh_Rp,${ev.ambang},${ev.ambang}`);
-  const src = state.rescueHasil.live ? "forecast_live_open_meteo" : "klimatologi_2024";
+  const src = state.rescueHasil.live ? "forecast_musiman_open_meteo" : "klimatologi_2024";
   const tglIso = state.rescueHasil.tgl.toISOString().slice(0, 10);
   lines.push(`Sumber_cuaca,${src},${src}`, `Tanggal_tanam,${tglIso},${tglIso}`);
   if (state.kombList) {
@@ -894,7 +908,7 @@ const TOUR = [
   { tab: "tabDash", sel: "#kpiCards", judul: "Enam angka kunci panen", isi: "Umur panen, polong segar & kering, kebutuhan air, stres bunga (WDF), dan kekekalan massa. Semua angka dihitung ulang otomatis setiap skenario iklim berubah — coba perhatikan saat langkah berikutnya." },
   { tab: "tabDash", sel: "#chipsSken", judul: "Lima skenario proyeksi monsunal", isi: "M0–M4 mengikuti kerangka change-factor monsunal: ΔTmax/ΔTmin asimetris, anomali hujan DJF/JJA, dan CO2 per horizon (SSP2-4.5 → SSP5-8.5). Kami baru saja mengaktifkan M4 (2080s): lihat KPI dan grafik ikut berubah seketika. Untuk kustom penuh, buka ⚙ Lab Skenario.", aksi: () => document.querySelector('#chipsSken .chip[data-i="4"]').click() },
   { tab: "tabSens", sel: "#c3a", judul: "Sensitivitas per hari tumbuh", isi: "Kurva respons harian polong segar dan LAI kanopi untuk lima horizon proyeksi. Di sini terlihat fase mana yang paling rentan — pengisian polong paling sensitif terhadap panas, sementara CO2 tinggi menahan penurunan hasil di M3." },
-  { tab: "tabTanam", sel: "#btnFetch", judul: "Kelayakan tanam live", isi: "Unduh forecast 7 hari Open-Meteo untuk lokasi mana pun: tiap hari diberi skor kelayakan tanam buncis, plus prakiraan hasil musim ini dari luas lahan & produktivitas 2024 yang Anda isi." },
+  { tab: "tabTanam", sel: "#btnFetch", judul: "Kelayakan tanam live", isi: "Unduh forecast musiman 7 bulan (Open-Meteo Seasonal Forecast API, ECMWF SEAS5) untuk lokasi mana pun: 7 hari pertama diberi skor kelayakan tanam buncis, plus proyeksi panen dari luas lahan & produktivitas 2024 yang Anda isi — seluruhnya memakai data forecast, tanpa klimatologi lanjutan." },
   { tab: "tabRescue", sel: "#btnPaket", judul: "Penyelamatan panen", isi: "Bandingkan praktik petani vs paket penyuluh: mulsa jerami, pupuk P sinkron jam biologis (TU), irigasi hanya fase kritis berbunga, dan PHT. Kami baru menerapkan paket lengkap — lihat hasil dan risiko ekonominya melompat.", aksi: () => $("btnPaket").click() },
   { tab: "tabRescue", sel: "#tblKomb", judul: "Peringkat 16 kombinasi tuas", isi: "Semua kombinasi tuas dihitung dan diurutkan berdasarkan laba bersih. Klik Terapkan pada baris mana pun untuk memindahkan kombinasi itu ke tuas aktif — pengunjung bisa bereksperimen sendiri." },
   { tab: "tabTabel", sel: ".ekspor", judul: "Bawa pulang datanya", isi: "Seluruh hasil harian, ringkasan skenario, dan ekonomi penyelamatan bisa diekspor ke CSV. Silakan jelajahi sendiri — tombol ✨ Tur Booth selalu tersedia di atas bila ingin mengulang." },

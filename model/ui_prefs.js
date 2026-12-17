@@ -273,7 +273,7 @@
 
     /* ---- planting suitability ---- */
     "Kelayakan tanam live": "Live planting suitability",
-    "Unduh forecast 7 hari Open-Meteo untuk lokasi mana pun, lalu lihat skor tanam dan proyeksi panen.": "Download a 7-day Open-Meteo forecast for any location, then see the planting score and harvest projection.",
+    "Unduh forecast musiman 7 bulan (Open-Meteo Seasonal Forecast API, ECMWF SEAS5) untuk lokasi mana pun, lalu lihat skor tanam 7 hari pertama dan proyeksi panen.": "Download a 7-month seasonal forecast (Open-Meteo Seasonal Forecast API, ECMWF SEAS5) for any location, then see the first-7-day planting score and harvest projection.",
     "Open-Meteo · tanpa API key": "Open-Meteo · no API key",
     "Lokasi lahan buncis Anda": "Your bean field location",
     "Cari": "Search",
@@ -282,18 +282,19 @@
     "Luas lahan (ha)": "Field area (ha)",
     "Produktivitas 2024 (t/ha)": "2024 productivity (t/ha)",
     "Unduh Forecast": "Download Forecast",
-    "Sumber: Open-Meteo (api.open-meteo.com) · tanpa API key · data diunduh langsung ke browser Anda.": "Source: Open-Meteo (api.open-meteo.com) · no API key · data is downloaded directly to your browser.",
-    "Cuaca saat ini": "Current weather",
+    "Sumber: Open-Meteo Seasonal Forecast API (seasonal-api.open-meteo.com) · ECMWF SEAS5 ensemble mean · tanpa API key · data diunduh langsung ke browser Anda.": "Source: Open-Meteo Seasonal Forecast API (seasonal-api.open-meteo.com) · ECMWF SEAS5 ensemble mean · no API key · data is downloaded directly to your browser.",
+    "Cuaca hari ini": "Today's weather",
     "SKOR /100": "SCORE /100",
     "Kelayakan tanam minggu ini": "Planting suitability this week",
     "Catatan agronomis": "Agronomic notes",
     "Prakiraan 7 hari": "7-day forecast",
     "Proyeksi panen bila tanam hari ini": "Harvest projection if planted today",
-    "Forecast 7 hari + klimatologi ERA5 lanjutan": "7-day forecast + extended ERA5 climatology",
+    "Seluruhnya forecast musiman SEAS5 (215 hari ≈ 7 bulan) — tanpa klimatologi lanjutan": "Entirely SEAS5 seasonal forecast (215 days ≈ 7 months) — no climatology continuation",
     "ASUMSI": "ASSUMPTION",
-    "Estimasi produksi = hasil polong segar model (ton/ha) × luas lahan Anda. Pembanding: produktivitas Anda tahun 2024 × luas yang sama. Hari ke-8 dst. memakai klimatologi ERA5-Land Magelang sebagai lanjutan musim [ASUMSI].": "Estimated production = model fresh pod yield (t/ha) × your field area. Benchmark: your 2024 productivity × the same area. Day 8 onward uses Magelang ERA5-Land climatology to extend the season [ASSUMPTION].",
+    "Estimasi produksi = hasil polong segar model (ton/ha) × luas lahan Anda. Pembanding: produktivitas Anda tahun 2024 × luas yang sama. Proyeksi menjalankan model atas seluruh data forecast musiman Open-Meteo (ECMWF SEAS5 ensemble mean, 215 hari ≈ 7 bulan) sampai tanaman matang (972 °C·hari) — tanpa data klimatologi lanjutan. Forecast musiman belum dikoreksi bias [ASUMSI].": "Estimated production = model fresh pod yield (t/ha) × your field area. Benchmark: your 2024 productivity × the same area. The projection runs the model on the entire Open-Meteo seasonal forecast (ECMWF SEAS5 ensemble mean, 215 days ≈ 7 months) until maturity (972 °C·day) — no climatology continuation. The seasonal forecast is not bias-corrected [ASSUMPTION].",
+    "Menampilkan 7 hari pertama dari forecast musiman 7 bulan (215 hari) Open-Meteo. Seluruh 215 hari forecast dipakai untuk proyeksi panen dan tersedia di tabel & CSV di bawah.": "Showing the first 7 days of the 7-month seasonal forecast (215 days) from Open-Meteo. All 215 forecast days are used for the harvest projection and are available in the table & CSV below.",
     "Tabel forecast & skor harian": "Forecast & daily score table",
-    "Rincian variabel cuaca dan skor kelayakan tiap hari.": "Details of weather variables and the suitability score for each day.",
+    "Forecast musiman harian 215 hari (≈ 7 bulan) — skor kelayakan tiap hari.": "Daily 215-day seasonal forecast (≈ 7 months) — suitability score for each day.",
     "Ringkasan 5 proyeksi monsunal": "Summary of 5 monsoon projections",
     "Bandingkan hasil, kebutuhan air, cekaman panas, dan perubahan produksi antar horizon proyeksi.": "Compare yield, water demand, heat stress, and production change across projection horizons.",
     "Hasil harian": "Daily results",
@@ -310,7 +311,7 @@
     "Paket penyuluh SLI": "SLI extension package",
     "Skenario iklim musim ini": "This season's climate scenario",
     "📚 Klimatologi 2024": "📚 2024 climatology",
-    "🛰 Forecast live": "🛰 Live forecast",
+    "🛰 Forecast musiman live": "🛰 Live seasonal forecast",
     "↻ Perbarui": "↻ Refresh",
     "Normal": "Normal",
     "Kemarau +3 °C · −40%": "Drought +3 °C · −40%",
@@ -372,7 +373,7 @@
     "Urutan tahap mengikuti mesin simulasi.": "Stage order follows the simulation engine.",
     "Modul kelayakan tanam": "Planting suitability module",
     "forecast · skor harian": "forecast · daily score",
-    "Forecast Open-Meteo, skor harian, dan aturan saran otomatis.": "Open-Meteo forecast, daily score, and automatic advice rules.",
+    "Forecast musiman Open-Meteo, skor harian, dan aturan saran otomatis.": "Open-Meteo seasonal forecast, daily score, and automatic advice rules.",
     "Penegasan asumsi model": "Model assumption notes",
     "baca sebelum menafsirkan": "read before interpreting",
     "Batasan yang perlu dibaca sebelum menafsirkan hasil simulasi.": "Limitations to read before interpreting simulation results.",
@@ -668,7 +669,7 @@
     /* ---- forecast & table headers ---- */
     "Umur panen proyeksi": "Projected harvest age",
     "Polong segar proyeksi": "Projected fresh pods",
-    "model + forecast Open-Meteo": "model + Open-Meteo forecast",
+    "model + forecast musiman SEAS5": "model + SEAS5 seasonal forecast",
     "Estimasi produksi Anda": "Your estimated production",
     "vs capaian 2024 Anda": "vs your 2024 result",
     "Cuaca": "Weather",
@@ -696,8 +697,8 @@
     "Kalibrasi memakai parameter panel aktif": "Calibration now uses the active panel parameters",
     "Kalibrasi kembali ke parameter Magelang terkunci": "Calibration back to the locked Magelang parameters",
     "Kalibrasi & validasi dihitung ulang": "Calibration & validation recalculated",
-    "Forecast 7 hari berhasil diunduh dari Open-Meteo": "7-day forecast downloaded from Open-Meteo",
-    "Forecast tidak tersedia; kembali ke klimatologi 2024.": "Forecast unavailable; back to 2024 climatology.",
+    "Forecast musiman 7 bulan berhasil diunduh dari Open-Meteo": "7-month seasonal forecast downloaded from Open-Meteo",
+    "Forecast musiman tidak tersedia; kembali ke klimatologi 2024.": "Seasonal forecast unavailable; back to 2024 climatology.",
     "Modul penyelamatan belum punya hasil.": "The rescue module has no results yet.",
     "Geolocation tidak tersedia di browser ini.": "Geolocation is not available in this browser.",
     "Izin lokasi ditolak / tidak tersedia.": "Location permission denied / unavailable.",
@@ -939,7 +940,8 @@
     [/^🌊 Limpasan: (.+)$/, "🌊 Runoff: $1"],
     [/^· P akhir (.+)$/, "· final P $1"],
     [/^📚 Klimatologi 2024 · tanam (.+)$/, "📚 2024 climatology · planted $1"],
-    [/^🛰 Forecast live · tanam (.+)$/, "🛰 Live forecast · planted $1"],
+    [/^🛰 Forecast musiman live · tanam (.+)$/, "🛰 Live seasonal forecast · planted $1"],
+    [/^model \+ forecast musiman SEAS5 \((\d+) hari\)$/, "model + SEAS5 seasonal forecast ($1 days)"],
     [/^(\d+) tahun kalibrasi · (\d+) tahun validasi$/, "$1 calibration years · $2 validation years"],
     [/^Validasi · (.+) \(n = (\d+)\)$/, "Validation · $1 (n = $2)"],
     [/^Kalibrasi \((\d+) th\)$/, "Calibration ($1 yr)"],
@@ -964,7 +966,15 @@
     [/^R² validasi ([\d.,−-]+) adalah$/, "The validation R² of $1 is"],
     [/^pada tahun yang tidak dipakai menfit\. R² LOO ([\d.,−-]+) dilaporkan sebagai$/, "on years not used for fitting. The LOO R² of $1 is reported as a"],
     [/^([\d.,−-]+) untuk performa kondisi normal$/, "$1 for performance under normal conditions"],
-    [/^([\d.,−-]+) untuk sensitivitas dan batas model$/, "$1 for sensitivity and model limits"]
+    [/^([\d.,−-]+) untuk sensitivitas dan batas model$/, "$1 for sensitivity and model limits"],
+    [/^✓ Diunduh (.+) · zona waktu (.+) · sumber Open-Meteo Seasonal Forecast API \(ECMWF SEAS5 ensemble mean, (\d+) hari ≈ 7 bulan\)\.$/, "✓ Downloaded $1 · time zone $2 · source Open-Meteo Seasonal Forecast API (ECMWF SEAS5 ensemble mean, $3 days ≈ 7 months)."],
+    [/^✗ Gagal mengunduh \((.+)\)\. Menampilkan cache terakhir\.$/, "✗ Download failed ($1). Showing last cached data."],
+    [/^✗ Gagal mengunduh \((.+)\)\. Periksa koneksi internet, lalu coba lagi\.$/, "✗ Download failed ($1). Check your internet connection and try again."],
+    [/^Menghubungi seasonal-api\.open-meteo\.com…$/, "Contacting seasonal-api.open-meteo.com…"],
+    [/^Gagal unduh Open-Meteo: (.+)$/, "Open-Meteo download failed: $1"],
+    [/^(.+) \((-?[\d.]+), (-?[\d.]+)\) · forecast musiman (\d+) hari$/, "$1 ($2, $3) · $4-day seasonal forecast"],
+    [/^Jendela tanam terbaik \(7 hari pertama\): (.+) – (.+) \(skor (\d+)\/100\)\.$/, "Best planting window (first 7 days): $1 – $2 (score $3/100)."],
+    [/^(.+) · RH (.+)% · angin (.+) km\/j · rerata Tmax\/Tmin hari ini$/, "$1 · RH $2% · wind $3 km/h · today's mean Tmax/Tmin"]
   ];
 
   const originals = new Map();
@@ -1050,8 +1060,8 @@
 
   const TITLE_ID = "Buncis & Langit yang Berubah — Model Simulasi + Kelayakan Tanam Open-Meteo";
   const TITLE_EN = "Beans & the Changing Sky — Simulation Model + Open-Meteo Planting Suitability";
-  const DESC_ID = "Simulator pertumbuhan buncis berbasis cuaca Magelang: 5 skenario proyeksi monsunal M0–M4, lab skenario G×E×M, kalibrasi & validasi BPS, forecast Open-Meteo, dan modul penyelamatan panen interaktif.";
-  const DESC_EN = "Weather-driven bean growth simulator for Magelang: 5 monsoon projection scenarios M0–M4, G×E×M scenario lab, BPS calibration & validation, Open-Meteo forecast, and an interactive harvest-rescue module.";
+  const DESC_ID = "Simulator pertumbuhan buncis berbasis cuaca Magelang: 5 skenario proyeksi monsunal M0–M4, lab skenario G×E×M, kalibrasi & validasi BPS, forecast musiman Open-Meteo, dan modul penyelamatan panen interaktif.";
+  const DESC_EN = "Weather-driven bean growth simulator for Magelang: 5 monsoon projection scenarios M0–M4, G×E×M scenario lab, BPS calibration & validation, Open-Meteo seasonal forecast, and an interactive harvest-rescue module.";
 
   function translateCharts() {
     if (typeof CHARTS === "undefined" || !CHARTS) return;

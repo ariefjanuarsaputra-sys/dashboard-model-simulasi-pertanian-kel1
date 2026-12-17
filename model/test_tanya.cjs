@@ -90,16 +90,17 @@ for (const [q, id] of kasusKB) {
 
 console.log("\n=== 2b. Isi jawaban forecast & kelebihan ===");
 const rFc = B.jawab("Apakah forecast pakai prakiraan musiman?");
-cek("jawaban forecast menyebut Weather Forecast API", rFc.jawab.indexOf("Weather Forecast API") >= 0);
-cek("jawaban forecast menegaskan bukan Seasonal Forecast API", rFc.jawab.indexOf("Bukan Seasonal Forecast API") >= 0);
-cek("jawaban forecast menyebut forecast_days=7 / 7 hari", rFc.jawab.indexOf("forecast_days=7") >= 0 && rFc.jawab.indexOf("7 hari") >= 0);
-cek("jawaban forecast menyebut klimatologi ERA5-Land", rFc.jawab.indexOf("klimatologi ERA5-Land") >= 0);
+cek("jawaban forecast menyebut Seasonal Forecast API", rFc.jawab.indexOf("Seasonal Forecast API") >= 0);
+cek("jawaban forecast menyebut model ECMWF SEAS5", rFc.jawab.indexOf("SEAS5") >= 0);
+cek("jawaban forecast menyebut horizon 215 hari ≈ 7 bulan", rFc.jawab.indexOf("215") >= 0 && rFc.jawab.indexOf("7 bulan") >= 0);
+cek("jawaban forecast menegaskan tanpa klimatologi ERA5-Land lanjutan", rFc.jawab.indexOf("tanpa klimatologi ERA5-Land") >= 0);
+cek("jawaban forecast jujur soal belum dikoreksi bias", rFc.jawab.indexOf("belum dikoreksi bias") >= 0);
 const rKb = B.jawab("Apa kelebihan model ini?");
 cek("jawaban kelebihan menyebut berbasis proses", rKb.jawab.indexOf("Berbasis proses") >= 0);
 cek("jawaban kelebihan menyebut kalibrasi & validasi BPS", rKb.jawab.indexOf("kalibrasi n=6") >= 0 && rKb.jawab.indexOf("validasi n=3") >= 0);
 cek("jawaban kelebihan menyebut LOO vs baseline", rKb.jawab.indexOf("0,303") >= 0 && rKb.jawab.indexOf("klimatologi 0,506") >= 0);
 cek("jawaban kelebihan jujur menyebut keterbatasan", rKb.jawab.indexOf("keterbatasan") >= 0);
-cek("jawaban kelayakan tanam menyebut Weather Forecast API", B.jawab("Bagaimana skor kelayakan tanam?").jawab.indexOf("Weather Forecast API") >= 0);
+cek("jawaban kelayakan tanam menyebut Seasonal Forecast API", B.jawab("Bagaimana skor kelayakan tanam?").jawab.indexOf("Seasonal Forecast API") >= 0);
 
 console.log("\n=== 3. What-if terhitung (harus cocok dengan sim_engine live) ===");
 function cekWhatIf(q, target, umur, extra) {
@@ -173,6 +174,18 @@ cek("HTML mentah di-escape", html.indexOf("&lt;b&gt;aman&lt;/b&gt;") >= 0);
 cek("normalisasi CO2 subscript", B.normal("Kalau CO₂ 600 ppm?") === "kalau co2 600 ppm");
 const kosong = B.jawab("   ");
 cek("pertanyaan kosong -> kosong", kosong.jenis === "kosong");
+
+console.log("\n=== 7. Integrasi forecast musiman di dashboard ===");
+const appSrc = fs.readFileSync(path.join(__dirname, "app.js"), "utf8");
+const htmlSrc = fs.readFileSync(path.join(__dirname, "index.html"), "utf8");
+cek("app.js memakai endpoint seasonal", appSrc.indexOf("seasonal-api.open-meteo.com/v1/seasonal") >= 0);
+cek("app.js memakai model SEAS5 ensemble mean", appSrc.indexOf("ecmwf_seas5_ensemble_mean") >= 0);
+cek("app.js tidak lagi memakai /v1/forecast", appSrc.indexOf("api.open-meteo.com/v1/forecast") < 0);
+cek("app.js tidak lagi memakai rowsHybrid", appSrc.indexOf("rowsHybrid") < 0);
+cek("app.js memakai cache buncis_fc_seasonal", appSrc.indexOf("buncis_fc_seasonal") >= 0);
+cek("index.html menyebut SEAS5 & 215 hari", htmlSrc.indexOf("SEAS5") >= 0 && htmlSrc.indexOf("215 hari") >= 0);
+cek("index.html tombol CSV 215 hari", htmlSrc.indexOf("forecast_musiman_215hari.csv") >= 0);
+cek("index.html tidak lagi menyebut forecast_7hari.csv", htmlSrc.indexOf("forecast_7hari.csv") < 0);
 
 console.log("\n==== " + (fail === 0 ? "SEMUA UJI LULUS (" + pass + " cek)" : "ADA UJI GAGAL: " + fail + " gagal, " + pass + " lulus") + " ====");
 process.exit(fail === 0 ? 0 : 1);

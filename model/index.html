@@ -19,7 +19,7 @@
   } catch (e) { }
 })();
 </script>
-<meta name="description" content="Simulator pertumbuhan buncis berbasis cuaca Magelang: 5 skenario proyeksi monsunal M0–M4, lab skenario G×E×M, kalibrasi & validasi BPS, forecast Open-Meteo, dan modul penyelamatan panen interaktif.">
+<meta name="description" content="Simulator pertumbuhan buncis berbasis cuaca Magelang: 5 skenario proyeksi monsunal M0–M4, lab skenario G×E×M, kalibrasi & validasi BPS, forecast musiman Open-Meteo, dan modul penyelamatan panen interaktif.">
 <link rel="icon" href="logo_kelompok1.png" type="image/png">
 <title>Buncis & Langit yang Berubah — Model Simulasi + Kelayakan Tanam Open-Meteo</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -1713,7 +1713,7 @@ html,body,#ambient,#topbar,#sidebar,.panel,.kpi,#foot,.table-wrap{transition:bac
    <div class="panel-head">
     <div>
      <h3>Kelayakan tanam live</h3>
-     <p>Unduh forecast 7 hari Open-Meteo untuk lokasi mana pun, lalu lihat skor tanam dan proyeksi panen.</p>
+     <p>Unduh forecast musiman 7 bulan (Open-Meteo Seasonal Forecast API, ECMWF SEAS5) untuk lokasi mana pun, lalu lihat skor tanam 7 hari pertama dan proyeksi panen.</p>
     </div>
     <span class="meta-chip meta-sky">Open-Meteo · tanpa API key</span>
    </div>
@@ -1741,14 +1741,14 @@ html,body,#ambient,#topbar,#sidebar,.panel,.kpi,#foot,.table-wrap{transition:bac
      Unduh Forecast
     </button>
    </div>
-   <p id="fcStatus" class="side-note mt-2">Sumber: Open-Meteo (api.open-meteo.com) · tanpa API key · data diunduh langsung ke browser Anda.</p>
+   <p id="fcStatus" class="side-note mt-2">Sumber: Open-Meteo Seasonal Forecast API (seasonal-api.open-meteo.com) · ECMWF SEAS5 ensemble mean · tanpa API key · data diunduh langsung ke browser Anda.</p>
   </div>
 
   <div id="fcWrap" class="hidden space-y-4">
    <div class="weather-grid">
     <div class="panel reveal weather-now">
      <div id="curIcon" class="wi"></div>
-     <div><p class="eyebrow">Cuaca saat ini</p>
+     <div><p class="eyebrow">Cuaca hari ini</p>
       <p id="curTeks" class="weather-temp num">–</p>
       <p id="curDetail" class="side-note"></p></div>
     </div>
@@ -1776,33 +1776,34 @@ html,body,#ambient,#topbar,#sidebar,.panel,.kpi,#foot,.table-wrap{transition:bac
       <h3>Prakiraan 7 hari</h3>
       <p id="fcLoc" class="panel-sub">—</p>
      </div>
-     <span class="meta-chip meta-sky">ICON / GFS blend</span>
+     <span class="meta-chip meta-sky">ECMWF SEAS5 · ensemble mean</span>
     </div>
     <div id="dayCards" class="day-grid"></div>
     <div class="chart-box mt-4"><canvas id="c5"></canvas></div>
+    <p class="side-note mt-2">Menampilkan 7 hari pertama dari forecast musiman 7 bulan (215 hari) Open-Meteo. Seluruh 215 hari forecast dipakai untuk proyeksi panen dan tersedia di tabel &amp; CSV di bawah.</p>
    </div>
 
    <div class="panel reveal">
     <div class="panel-head">
      <div>
       <h3>Proyeksi panen bila tanam hari ini</h3>
-      <p>Forecast 7 hari + klimatologi ERA5 lanjutan <span class="tag-assume">ASUMSI</span></p>
+      <p>Seluruhnya forecast musiman SEAS5 (215 hari ≈ 7 bulan) — tanpa klimatologi lanjutan</p>
      </div>
      <span class="meta-chip meta-soft">ton / ha</span>
     </div>
     <div id="projCards" class="kpi-grid four"></div>
-    <p class="side-note mt-3">Estimasi produksi = hasil polong segar model (ton/ha) × luas lahan Anda. Pembanding: produktivitas Anda tahun 2024 × luas yang sama. Hari ke-8 dst. memakai klimatologi ERA5-Land Magelang sebagai lanjutan musim [ASUMSI].</p>
+    <p class="side-note mt-3">Estimasi produksi = hasil polong segar model (ton/ha) × luas lahan Anda. Pembanding: produktivitas Anda tahun 2024 × luas yang sama. Proyeksi menjalankan model atas seluruh data forecast musiman Open-Meteo (ECMWF SEAS5 ensemble mean, 215 hari ≈ 7 bulan) sampai tanaman matang (972 °C·hari) — tanpa data klimatologi lanjutan. Forecast musiman belum dikoreksi bias <span class="tag-assume">[ASUMSI]</span>.</p>
    </div>
 
    <div class="panel reveal">
     <div class="panel-head">
-     <div><h3>Tabel forecast &amp; skor harian</h3><p>Rincian variabel cuaca dan skor kelayakan tiap hari.</p></div>
+     <div><h3>Tabel forecast &amp; skor harian</h3><p>Forecast musiman harian 215 hari (≈ 7 bulan) — skor kelayakan tiap hari.</p></div>
      <button id="btnFcCsv" class="btn btn-primary btn-sm">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4v11m0 0 4-4m-4 4-4-4"/><path d="M4 17v2a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-2"/></svg>
-      forecast_7hari.csv
+      forecast_musiman_215hari.csv
      </button>
     </div>
-    <div class="table-wrap" id="tblForecast"></div>
+    <div class="table-wrap tall" id="tblForecast"></div>
    </div>
   </div>
  </section>
@@ -1850,7 +1851,7 @@ html,body,#ambient,#topbar,#sidebar,.panel,.kpi,#foot,.table-wrap{transition:bac
      <p class="eyebrow">Skenario iklim musim ini</p>
      <div class="chip-row" id="chipsSumber">
       <button class="chip on" data-sumber="klim">📚 Klimatologi 2024</button>
-      <button class="chip" data-sumber="fc">🛰 Forecast live</button>
+      <button class="chip" data-sumber="fc">🛰 Forecast musiman live</button>
      </div>
      <div id="resFcInfo" class="hidden info-strip">
       <span id="resFcTeks" class="flex-1"></span>
@@ -2000,17 +2001,17 @@ html,body,#ambient,#topbar,#sidebar,.panel,.kpi,#foot,.table-wrap{transition:bac
    <summary>Modul kelayakan tanam <span class="td-sub">forecast · skor harian</span></summary>
    <div class="td-body">
     <div class="panel-head">
-     <div><h3>Modul kelayakan tanam</h3><p>Forecast Open-Meteo, skor harian, dan aturan saran otomatis.</p></div>
-     <span class="meta-chip meta-sky">Open-Meteo</span>
+     <div><h3>Modul kelayakan tanam</h3><p>Forecast musiman Open-Meteo, skor harian, dan aturan saran otomatis.</p></div>
+     <span class="meta-chip meta-sky">Open-Meteo · SEAS5</span>
     </div>
     <ul class="list-disc ml-5 space-y-2 text-[13px]">
-    <li><b>Sumber forecast</b> <i>[PUSTAKA]</i>: Open-Meteo Forecast API (open-meteo.com, model ICON/GFS blend) — variabel harian: suhu maks/min, curah hujan, probabilitas hujan, RH rata-rata, angin 10 m, radiasi gelombang pendek, durasi penyinaran, ET₀ FAO. Geocoding: Open-Meteo Geocoding API.</li>
+    <li><b>Sumber forecast</b> <i>[PUSTAKA]</i>: Open-Meteo Seasonal Forecast API (seasonal-api.open-meteo.com, model ECMWF SEAS5 ensemble mean, resolusi 36 km, data 6-jam → harian, horizon 215 hari ≈ 7 bulan; belum dikoreksi bias) — variabel harian: suhu maks/min, curah hujan, RH rata-rata, angin 10 m, radiasi gelombang pendek, durasi penyinaran, ET₀ FAO, kode cuaca. Probabilitas hujan tidak tersedia di API musiman. Geocoding: Open-Meteo Geocoding API.</li>
     <li><b>Skor harian</b> <i>[ASUMSI]</i>: 0,45·suhu + 0,25·hujan + 0,20·RH + 0,10·angin. Suhu optimum buncis 18–26 °C (penalti linear di luar rentang; T<sub>maks</sub>&gt;32 °C dibatasi 45 — risiko gugur bunga); hujan harian ≤5 mm ideal, 5–20 mm penalti ringan, 20–40 mm penalti genangan, &gt;40 mm berat; RH optimum 60–85%; angin ≤20 km/jam (≈5,5 m/s) ideal, penalti linear di atasnya.</li>
     <li><b>Skor mingguan</b>: rerata skor harian, dikoreksi total hujan 7 hari (&lt;10 mm: −15 defisit; 60–120 mm: −5 basah; &gt;120 mm: −12 jenuh air; &gt;150 mm: −20 genangan). Kategori: ≥80 Sangat Cocok · 60–79 Cocok · 40–59 Kurang Cocok · &lt;40 Tidak Cocok.</li>
-    <li><b>Proyeksi model</b> <i>[ASUMSI]</i>: 7 hari forecast dipetakan ke kolom model (suhu = rerata maks/min; lama = sunshine_duration/3600; angin 10 m diperlakukan setara tinggi_angin panel), lalu hari ke-8+ memakai klimatologi ERA5-Land bawaan sampai kemasakan 972 °C·hari.</li>
+    <li><b>Proyeksi model</b> <i>[ASUMSI]</i>: seluruh 215 hari forecast musiman dipetakan ke kolom model (suhu = rerata maks/min; lama = sunshine_duration/3600; angin 10 m diperlakukan setara tinggi_angin panel) dan dipakai sampai kemasakan 972 °C·hari — tanpa klimatologi lanjutan. Kartu, grafik, dan skor mingguan memakai 7 hari pertama; tabel &amp; CSV memuat seluruh 215 hari. Karena data mentah SEAS5 belum dikoreksi bias, hasil proyeksi adalah dukungan keputusan, bukan jaminan.</li>
     <li><b>Input pengguna</b>: luas lahan (ha) &amp; produktivitas 2024 (ton/ha) → estimasi produksi total dan selisih % terhadap capaian 2024 Anda.</li>
-    <li><b>Integrasi Penyelamatan Panen × Open-Meteo</b> <i>[ASUMSI]</i>: sumber "Forecast live" memakai tanggal tanam = hari pertama forecast; 7 hari pertama dipetakan ke kolom model (suhu = rerata maks/min, lama = sunshine_duration/3600, angin 10 m), hari ke-8+ memakai klimatologi ERA5-Land bawaan (siklus 107 hari) sampai kemasakan 972 °C·hari; anomali ΔT/faktor CH diterapkan di atas forecast. Tanggal tanam panel kiri hanya berlaku untuk sumber klimatologi.</li>
-    <li><b>Saran tuas otomatis</b> <i>[ASUMSI]</i> dari statistik minggu forecast: mulsa jerami ON bila hujan 7 hari &lt;20 mm (kering), &gt;120 mm (erosi), atau ada hari T<sub>maks</sub>&gt;32 °C (suhu mikro); irigasi kritis ON bila hujan &lt;25 mm; PHT hayati ON bila ada hari &gt;32 °C atau RH rerata &gt;85% dengan hujan &gt;60 mm; pupuk P selalu sinkron TU-76 dosis optimum 97,9 kg/ha.</li>
+    <li><b>Integrasi Penyelamatan Panen × Open-Meteo</b> <i>[ASUMSI]</i>: sumber "Forecast musiman live" memakai tanggal tanam = hari pertama forecast; seluruh 215 hari forecast musiman dipetakan ke kolom model (suhu = rerata maks/min, lama = sunshine_duration/3600, angin 10 m) sampai kemasakan 972 °C·hari; anomali ΔT/faktor CH diterapkan di atas forecast. Tanggal tanam panel kiri hanya berlaku untuk sumber klimatologi.</li>
+    <li><b>Saran tuas otomatis</b> <i>[ASUMSI]</i> dari statistik 7 hari pertama forecast musiman: mulsa jerami ON bila hujan 7 hari &lt;20 mm (kering), &gt;120 mm (erosi), atau ada hari T<sub>maks</sub>&gt;32 °C (suhu mikro); irigasi kritis ON bila hujan &lt;25 mm; PHT hayati ON bila ada hari &gt;32 °C atau RH rerata &gt;85% dengan hujan &gt;60 mm; pupuk P selalu sinkron TU-76 dosis optimum 97,9 kg/ha.</li>
    </ul>
   </div>
   </details>
