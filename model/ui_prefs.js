@@ -199,6 +199,8 @@
     "Kadar air tanah": "Soil water content",
     "m³/m³ · garis KL & TLP": "m³/m³ · FC & PWP lines",
     "Evapotranspirasi": "Evapotranspiration",
+    "Curah hujan harian": "Daily rainfall",
+    "Curah hujan mingguan": "Weekly rainfall",
     "mm/hari": "mm/day",
     "Produktivitas kumulatif": "Cumulative productivity",
     "Lintasan panen polong segar, polong kering, dan biomassa total per HST.": "Fresh pod, dry pod, and total biomass trajectories by DAP.",

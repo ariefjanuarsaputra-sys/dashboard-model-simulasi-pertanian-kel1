@@ -165,6 +165,75 @@ function skenarioSingkat(s) {
   return s.kode === "M0" ? "Historis" : s.periode;
 }
 const pctMusim = f => `${f >= 1 ? "+" : "−"}${Math.abs(Math.round((f - 1) * 100))}%`;
+/* ---------------- grafik batang curah hujan (sidebar) ---------------- */
+function mingguHujan(r) {
+  const h = r && r.harian ? r.harian : [];
+  const out = [];
+  for (let i = 0; i < h.length; i += 7) {
+    const seg = h.slice(i, i + 7), tgl = seg[0].Tanggal || "";
+    out.push({
+      label: tgl ? `${+tgl.slice(8, 10)}/${+tgl.slice(5, 7)}` : "H" + (i + 1),
+      hst0: seg[0].HST, hst1: seg[seg.length - 1].HST,
+      mm: seg.reduce((a, x) => a + (+x.CH || 0), 0)
+    });
+  }
+  return out;
+}
+function renderRainMini() {
+  const cv = $("rainMini"), card = $("rainMiniCard"), rk = aktifRk(), r = aktif();
+  if (!cv || !card) return;
+  if (!r || !rk || rk.gagal) { card.style.display = "none"; return; }
+  card.style.display = "";
+  const weeks = mingguHujan(r);
+  const total = isFinite(rk.Total_CH_mm) ? rk.Total_CH_mm : weeks.reduce((a, w) => a + w.mm, 0);
+  if ($("rainMiniTotal")) $("rainMiniTotal").textContent = total.toFixed(0) + " mm";
+  cv.title = weeks.map(w => `HST ${w.hst0}–${w.hst1}: ${w.mm.toFixed(1)} mm`).join(" · ");
+  const dpr = Math.min(window.devicePixelRatio || 1, 2);
+  const w = Math.max(120, cv.clientWidth || 230), h = 64;
+  if (cv.width !== Math.round(w * dpr) || cv.height !== Math.round(h * dpr)) {
+    cv.width = Math.round(w * dpr); cv.height = Math.round(h * dpr);
+  }
+  const c = cv.getContext("2d");
+  c.setTransform(dpr, 0, 0, dpr, 0, 0);
+  c.clearRect(0, 0, w, h);
+  const dark = document.documentElement.getAttribute("data-theme") === "dark";
+  const labelCol = dark ? "#8fb3a2" : "#82968a";
+  const axisCol = dark ? "rgba(124,231,180,.18)" : "rgba(15,61,46,.14)";
+  const padT = 5, padB = 13, padL = 2, padR = 2;
+  const plotH = h - padT - padB, plotW = w - padL - padR;
+  const max = Math.max(10, ...weeks.map(x => x.mm));
+  const step = plotW / Math.max(1, weeks.length);
+  const bw = Math.max(4, Math.min(18, step * .62));
+  weeks.forEach((x, i) => {
+    const bh = Math.max(x.mm > 0 ? 2 : 1, (x.mm / max) * plotH);
+    const bx = padL + step * i + (step - bw) / 2, by = padT + plotH - bh;
+    if (x.mm > 0) {
+      const g = c.createLinearGradient(0, by, 0, padT + plotH);
+      g.addColorStop(0, x.mm >= 20 ? "#0284C7" : "#38BDF8");
+      g.addColorStop(1, x.mm >= 20 ? "#0EA5E9" : "#BAE6FD");
+      c.fillStyle = g;
+    } else c.fillStyle = dark ? "rgba(148,163,184,.32)" : "rgba(148,163,184,.4)";
+    const rr = Math.min(3, bw / 2);
+    c.beginPath();
+    if (c.roundRect) c.roundRect(bx, by, bw, bh, [rr, rr, 0, 0]);
+    else c.rect(bx, by, bw, bh);
+    c.fill();
+    c.fillStyle = labelCol;
+    c.font = "600 7.5px 'Plus Jakarta Sans',sans-serif";
+    c.textAlign = "center";
+    c.fillText(x.label, bx + bw / 2, h - 3);
+  });
+  c.strokeStyle = axisCol; c.lineWidth = 1;
+  c.beginPath(); c.moveTo(padL, padT + plotH + .5); c.lineTo(w - padR, padT + plotH + .5); c.stroke();
+}
+/* mini chart ikut berubah saat tema diganti atau ukuran jendela berubah */
+new MutationObserver(() => renderRainMini()).observe(document.documentElement, { attributes: true, attributeFilter: ["data-theme"] });
+let rainMiniRaf = 0;
+addEventListener("resize", () => {
+  if (rainMiniRaf) cancelAnimationFrame(rainMiniRaf);
+  rainMiniRaf = requestAnimationFrame(() => { rainMiniRaf = 0; renderRainMini(); });
+});
+
 function renderScenInfo() {
   const rk = aktifRk(), P = state.params;
   const el = $("scenInfo"), badge = $("scenBadge");
@@ -196,6 +265,7 @@ function renderScenInfo() {
     if ($("heroMeter")) $("heroMeter").style.width = `${Math.max(6, Math.min(100, (total / (P.target_bps_segar * 1.5)) * 100)).toFixed(0)}%`;
     if ($("g1Judul")) $("g1Judul").textContent = `${kode} · ${label} · panen ${tgl.toLocaleDateString("id-ID", { day: "numeric", month: "short", year: "numeric" })}`;
   }
+  renderRainMini();
 }
 
 /* ---------------- KPI ---------------- */
@@ -249,6 +319,15 @@ function renderGrafik1() {
     { label: "ETo", data: V(r, "ETo"), borderColor: "#64748B", pointRadius: 0, borderWidth: 1.5 },
     { label: "ETc", data: V(r, "ETc"), borderColor: "#D97706", pointRadius: 0, borderWidth: 2 },
     { label: "ETa", data: V(r, "ETa"), borderColor: "#0284C7", pointRadius: 0, borderWidth: 2, fill: true, backgroundColor: "rgba(2,132,199,.08)" }] }, options: OPT("mm/hari") });
+  const ch = V(r, "CH"), rk = state.ringkas[state.aktifIdx];
+  const totalCH = rk && isFinite(rk.Total_CH_mm) ? rk.Total_CH_mm : ch.reduce((a, v) => a + (+v || 0), 0);
+  if ($("c1eInfo")) $("c1eInfo").textContent = `mm/hari · Σ ${totalCH.toFixed(0)} mm`;
+  const ob = OPT("mm/hari");
+  ob.scales.y.beginAtZero = true;
+  chart("c1e", { type: "bar", data: { labels: H(r), datasets: [{
+    label: "Curah hujan", data: ch,
+    backgroundColor: ch.map(v => v >= 20 ? "#0369A1" : v >= 5 ? "#0EA5E9" : "#7DD3FC"),
+    borderRadius: 3, borderSkipped: false, maxBarThickness: 16 }] }, options: ob });
 }
 function renderGrafik2() {
   const r = aktif(); if (!r) return;

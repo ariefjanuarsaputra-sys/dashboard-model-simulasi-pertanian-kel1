@@ -198,70 +198,243 @@
       ctx.stroke();
     }
   }
-  function leaf(x, y, ang, len, col) {
+  /* ---------- tanaman buncis (Phaseolus vulgaris) ----------
+   * Sulur memanjat tiang bambu (lanjaran), daun trifoliat (3 helai) berselang-seling,
+   * sepasang daun tunggal pertama, bunga kupu-kupu putih-kuning, dan polong panjang
+   * menggantung yang menguning saat pemasakan. Ukuran mengikuti biomassa simulasi. */
+  const TAU = Math.PI * 2;
+  const NODES = [0.10, 0.19, 0.28, 0.37, 0.46, 0.55, 0.64, 0.72, 0.80, 0.87, 0.93];
+  const FLOWER_NODES = [0.30, 0.38, 0.44, 0.50, 0.56, 0.62];
+  const POD_NODES = [0.34, 0.43, 0.52, 0.62, 0.72, 0.82];
+  const LEAF_PAL = [["#2A7C4E", "#44A567", "#7CCB94"], ["#2F8754", "#4DAD6E", "#8AD4A0"], ["#38975F", "#5EBD7F", "#A1E0B2"]];
+
+  function leaflet(x, y, ang, len, wid, pal, sen) {
+    const c1 = mix(pal[0], "#A8942F", sen * .55), c2 = mix(pal[1], "#C9B447", sen * .5), c3 = mix(pal[2], "#E2D174", sen * .45);
     ctx.save(); ctx.translate(x, y); ctx.rotate(ang);
     const grd = ctx.createLinearGradient(0, 0, len, 0);
-    grd.addColorStop(0, col); grd.addColorStop(1, "#95D5B2");
+    grd.addColorStop(0, c1); grd.addColorStop(.52, c2); grd.addColorStop(1, c3);
     ctx.fillStyle = grd;
     ctx.beginPath(); ctx.moveTo(0, 0);
-    ctx.bezierCurveTo(len * .35, -len * .34, len * .8, -len * .26, len, 0);
-    ctx.bezierCurveTo(len * .8, len * .26, len * .35, len * .34, 0, 0);
-    ctx.fill();
+    ctx.bezierCurveTo(len * .16, -wid * .95, len * .58, -wid * 1.04, len, -wid * .05);
+    ctx.bezierCurveTo(len * .68, wid * .9, len * .2, wid * .8, 0, 0);
+    ctx.closePath(); ctx.fill();
+    ctx.strokeStyle = "rgba(11,31,23,.20)"; ctx.lineWidth = .7;
+    ctx.beginPath(); ctx.moveTo(0, 0);
+    ctx.bezierCurveTo(len * .16, -wid * .95, len * .58, -wid * 1.04, len, -wid * .05); ctx.stroke();
+    // tulang daun utama & cabang
+    ctx.strokeStyle = "rgba(230,250,236,.55)"; ctx.lineWidth = Math.max(.6, len * .026);
+    ctx.beginPath(); ctx.moveTo(len * .05, 0); ctx.quadraticCurveTo(len * .5, -wid * .1, len * .94, -wid * .05); ctx.stroke();
+    ctx.strokeStyle = "rgba(230,250,236,.26)"; ctx.lineWidth = Math.max(.5, len * .016);
+    for (let k = 1; k <= 3; k++) {
+      const vx = len * (.2 + k * .18);
+      ctx.beginPath(); ctx.moveTo(vx, -wid * .06);
+      ctx.quadraticCurveTo(vx + len * .07, -wid * .34, vx + len * .13, -wid * .66); ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(vx, -wid * .04);
+      ctx.quadraticCurveTo(vx + len * .08, wid * .26, vx + len * .15, wid * .56); ctx.stroke();
+    }
     ctx.restore();
   }
+
+  function flower(x, y, r, ang, alpha) {
+    if (alpha <= .02) return;
+    ctx.save(); ctx.translate(x, y); ctx.rotate(ang); ctx.globalAlpha = alpha;
+    const g = ctx.createRadialGradient(-r * .15, -r * .6, r * .05, 0, -r * .3, r * 1.4);
+    g.addColorStop(0, "#FFFFFF"); g.addColorStop(.7, "#FFF7DB"); g.addColorStop(1, "#F1DDA6");
+    ctx.fillStyle = g;
+    ctx.beginPath(); ctx.ellipse(0, -r * .5, r * .66, r * .7, 0, 0, TAU); ctx.fill();
+    ctx.fillStyle = "#FBE6A0";
+    ctx.beginPath(); ctx.ellipse(-r * .5, r * .02, r * .42, r * .36, -.55, 0, TAU); ctx.fill();
+    ctx.beginPath(); ctx.ellipse(r * .5, r * .02, r * .42, r * .36, .55, 0, TAU); ctx.fill();
+    ctx.fillStyle = "#F3C13C";
+    ctx.beginPath(); ctx.ellipse(0, r * .22, r * .23, r * .35, 0, 0, TAU); ctx.fill();
+    ctx.fillStyle = "#3E8C58";
+    ctx.beginPath(); ctx.ellipse(0, r * .56, r * .33, r * .22, 0, 0, TAU); ctx.fill();
+    ctx.restore();
+  }
+
+  function pod(x, y, len, wid, ang, ripe) {
+    const s = len / 48;   // skala panjang (px, sudah termasuk S)
+    ctx.save(); ctx.translate(x, y); ctx.rotate(ang);
+    // tangkai buah
+    ctx.strokeStyle = "#3C8A57"; ctx.lineCap = "round"; ctx.lineWidth = Math.max(1, 1.4 * s);
+    ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(0, 6 * s); ctx.stroke();
+    ctx.translate(0, 6 * s);
+    // kelopak (calyx) di pangkal polong
+    ctx.fillStyle = "#3B8A55";
+    ctx.beginPath(); ctx.moveTo(-wid * .46, 0);
+    ctx.quadraticCurveTo(-wid * .5, 3.2 * s, 0, 4.6 * s);
+    ctx.quadraticCurveTo(wid * .5, 3.2 * s, wid * .46, 0); ctx.closePath(); ctx.fill();
+    const cEdge = mix("#2C7B4A", "#A1942C", ripe), cMid = mix("#74CB8A", "#E2C74B", ripe), cHi = mix("#CFF4CE", "#FAF0A2", ripe);
+    const grd = ctx.createLinearGradient(-wid * .5, 0, wid * .5, 0);
+    grd.addColorStop(0, cEdge); grd.addColorStop(.32, cMid); grd.addColorStop(.56, cHi); grd.addColorStop(.8, cMid); grd.addColorStop(1, cEdge);
+    ctx.fillStyle = grd;
+    const bend = len * .06;
+    ctx.beginPath(); ctx.moveTo(-wid * .3, 0);
+    ctx.bezierCurveTo(-wid * .98, len * .16, -wid * .64, len * .68, bend, len);
+    ctx.bezierCurveTo(wid * .4 + bend, len * .68, wid * .84, len * .16, wid * .3, 0);
+    ctx.closePath(); ctx.fill();
+    ctx.strokeStyle = "rgba(10,42,22,.38)"; ctx.lineWidth = .8; ctx.stroke();
+    // biji di dalam polong (tonjolan halus)
+    ctx.fillStyle = "rgba(10,52,26,.13)";
+    for (let k = 1; k <= 4; k++) {
+      const fy = len * (.1 + k * .17);
+      ctx.beginPath(); ctx.ellipse(bend * (k / 5) - wid * .06, fy, wid * .3, Math.max(1, len * .038), 0, 0, TAU); ctx.fill();
+    }
+    // garis sorot & tepi
+    ctx.strokeStyle = "rgba(255,255,255,.24)"; ctx.lineWidth = Math.max(.7, wid * .12); ctx.lineCap = "round";
+    ctx.beginPath(); ctx.moveTo(-wid * .22, len * .09); ctx.quadraticCurveTo(-wid * .34, len * .42, -wid * .06, len * .82); ctx.stroke();
+    ctx.restore();
+  }
+
+  function stake(S) {
+    // tiang lanjaran bambu di belakang tanaman
+    const bx = W * .5 + 13 * S, tx = W * .5 + 25 * S, topY = groundY - H * .42 - 15 * S;
+    const grd = ctx.createLinearGradient(bx - 3 * S, 0, bx + 4 * S, 0);
+    grd.addColorStop(0, "#6E5730"); grd.addColorStop(.42, "#CDB377"); grd.addColorStop(1, "#816738");
+    ctx.strokeStyle = grd; ctx.lineCap = "round"; ctx.lineWidth = Math.max(2.6, 4.4 * S);
+    ctx.beginPath(); ctx.moveTo(bx, groundY + 2); ctx.lineTo(tx, topY); ctx.stroke();
+    // ruas bambu
+    ctx.strokeStyle = "rgba(74,56,27,.6)"; ctx.lineWidth = Math.max(1, 1.3 * S);
+    for (let i = 1; i <= 6; i++) {
+      const f = i / 7.2, nx = lerp(bx, tx, f), ny = lerp(groundY + 2, topY, f);
+      ctx.beginPath(); ctx.moveTo(nx - 2.4 * S, ny + 1.2 * S); ctx.lineTo(nx + 2.6 * S, ny - .8 * S); ctx.stroke();
+    }
+    // potongan miring pucuk bambu
+    ctx.fillStyle = "#E0CA96";
+    ctx.beginPath(); ctx.ellipse(tx + .6 * S, topY - .3 * S, 2.6 * S, 1.5 * S, -.5, 0, TAU); ctx.fill();
+  }
+
   function plant(c, t) {
-    const y0 = groundY, x = W * .5;
-    const batang = clamp(c.batang / maxBatang, 0, 1);
-    const daun = clamp(c.daun / maxDaun, 0, 1);
-    const polong = clamp(c.polong / maxPolong, 0, 1);
-    const hgt = lerp(4, H * .34, batang);
-    const topX = x + Math.sin(t * 1.1) * 5 * Math.min(1, batang + .15), topY = y0 - hgt;
-    if (hgt < 16) {
-      ctx.fillStyle = "#D6C7A4"; ctx.beginPath(); ctx.ellipse(x, y0 - 3, 5.5, 3.8, .4, 0, 7); ctx.fill();
-      if (hgt > 3) {
-        ctx.strokeStyle = "#2D6A4F"; ctx.lineWidth = 1.6;
-        ctx.beginPath(); ctx.moveTo(x, y0 - 3); ctx.lineTo(topX, topY); ctx.stroke();
-        leaf(topX, topY, -1.2, 8, "#74C69D"); leaf(topX, topY, 2.0, 8, "#74C69D");
-      }
+    const y0 = groundY, x = W * .5, S = H / 440;
+    const grow = clamp(c.batang / maxBatang, 0, 1);
+    const df = clamp(c.daun / maxDaun, 0, 1);
+    const pf = clamp(c.polong / maxPolong, 0, 1);
+    const HMAX = H * .42;
+    const hgt = lerp(3 * S, HMAX, grow);
+
+    // bayangan di pangkal tanaman
+    ctx.fillStyle = "rgba(12,30,16,.22)";
+    ctx.beginPath(); ctx.ellipse(x + 4 * S, y0 + 3 * S, 26 * S, 4.5 * S, 0, 0, TAU); ctx.fill();
+    stake(S);
+
+    if (hgt < 5) { // baru tanam: benih kidney di permukaan tanah
+      ctx.save(); ctx.translate(x, y0 - 2 * S); ctx.rotate(-.35);
+      ctx.fillStyle = "#C9A36C"; ctx.beginPath(); ctx.ellipse(0, 0, 6 * S, 4.2 * S, 0, 0, TAU); ctx.fill();
+      ctx.strokeStyle = "#8A5A34"; ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(-1.5 * S, -1 * S); ctx.lineTo(2.5 * S, .8 * S); ctx.stroke();
+      ctx.restore();
       return;
     }
-    ctx.strokeStyle = "#2D6A4F"; ctx.lineCap = "round";
-    for (let s = 0; s < 14; s++) {
-      const k0 = s / 14, k1 = (s + 1) / 14;
-      ctx.lineWidth = lerp(5, 1.4, k0);
-      ctx.beginPath();
-      ctx.moveTo(lerp(x, topX, k0 * k0), lerp(y0, topY, k0));
-      ctx.lineTo(lerp(x, topX, k1 * k1), lerp(y0, topY, k1));
-      ctx.stroke();
-    }
-    for (let i = 1; i <= 6; i++) {
-      const f = i / 7, nx = lerp(x, topX, f * f), ny = lerp(y0, topY, f);
-      const sw = Math.sin(t * 1.4 + i) * .1;
-      const len = (22 + 12 * Math.sin(i * 2.1)) * Math.min(1, daun * 1.6 + .15);
-      leaf(nx, ny, -.5 + sw, len, i % 2 ? "#40916C" : "#2D6A4F");
-      leaf(nx, ny, Math.PI + .5 + sw, len * .9, i % 2 ? "#2D6A4F" : "#40916C");
-      if (c.fase === 3 && f > .4) {
-        for (let p = 0; p < 5; p++) {
-          const a = p / 5 * Math.PI * 2 + t * .2;
-          ctx.fillStyle = "#FEF3C7"; ctx.beginPath();
-          ctx.ellipse(nx + Math.cos(a) * 5, ny - 5 + Math.sin(a) * 5, 3.8, 2.2, a, 0, 7); ctx.fill();
-        }
-        ctx.fillStyle = "#F59E0B"; ctx.beginPath(); ctx.arc(nx, ny - 5, 2.2, 0, 7); ctx.fill();
-      }
-      if (c.fase >= 4 && f > .45 && polong > .02) {
-        const ripe = c.fase >= 5 ? clamp((hst - phaseStart[4]) / 8, 0, 1) : 0;
-        ctx.save(); ctx.translate(nx + 3, ny - 2); ctx.rotate(1.25 + Math.sin(t * 1.7 + i * 1.3) * .1); ctx.scale(polong, polong);
-        const pg = ctx.createLinearGradient(0, 0, 0, 26);
-        pg.addColorStop(0, mix("#40916C", "#EAB308", ripe)); pg.addColorStop(1, mix("#74C69D", "#FDE68A", ripe));
-        ctx.fillStyle = pg;
-        ctx.beginPath(); ctx.moveTo(0, 0);
-        ctx.bezierCurveTo(6, 7, 6, 21, 2, 27);
-        ctx.bezierCurveTo(-3, 21, -3, 7, 0, 0); ctx.fill();
-        ctx.restore();
+
+    // titik batang pada fraksi ketinggian f (0..1): melilit tiang lanjaran
+    const stakeX = f => lerp(x + 13 * S, x + 25 * S, f);
+    const stemAt = f => {
+      const ramp = Math.min(1, f * 5 + .12);
+      return {
+        x: lerp(x, stakeX(f) - 3 * S, Math.min(1, f * 3)) + Math.sin(f * 17.8 - .2) * 6.8 * S * ramp,
+        y: y0 - f * HMAX
+      };
+    };
+
+    const dur = Math.max(4, maxHst - phaseStart[4]);
+    const ripe = c.fase >= 5 ? clamp((hst - phaseStart[4]) / dur, 0, 1) : 0;
+    const sen = ripe * .65;
+    const bloom = c.fase === 3 ? 1 : (c.fase === 4 ? clamp(1 - (hst - phaseStart[3]) / 7, 0, 1) * .7 : 0);
+    const swayBase = t * 1.3;
+
+    // kotiledon (daun lembaga) saat baru berkecambah, layu setelah vegetatif
+    const cot = clamp(1 - (grow - .105) / .095, 0, 1);
+    if (cot > .02) {
+      const cy = y0 - Math.min(8 * S, hgt * .5), cs = 6.5 * S * (.55 + .45 * cot);
+      for (const dir of [-1, 1]) {
+        const cg = ctx.createLinearGradient(0, cy - cs, 0, cy + cs);
+        cg.addColorStop(0, mix("#C2D69B", "#B3985F", 1 - cot)); cg.addColorStop(1, mix("#9BBE78", "#8D6F3F", 1 - cot));
+        ctx.fillStyle = cg;
+        ctx.beginPath(); ctx.ellipse(x + dir * 5 * S * cot, cy - 1.5 * S, cs * 1.15, cs * .7, dir * .55, 0, TAU); ctx.fill();
+        ctx.strokeStyle = "rgba(40,60,30,.25)"; ctx.lineWidth = .7;
+        ctx.beginPath(); ctx.moveTo(x, cy - 1.5 * S); ctx.lineTo(x + dir * 9 * S * cot, cy - 4 * S); ctx.stroke();
       }
     }
-    leaf(topX, topY, -1.2 + Math.sin(t * 1.3) * .1, 16 * Math.min(1, daun * 1.4 + .2), "#74C69D");
-    leaf(topX, topY, -1.9 + Math.sin(t * 1.3 + 1) * .1, 12 * Math.min(1, daun * 1.4 + .2), "#95D5B2");
+
+    // batang utama melilit tiang (≈2,8 putaran)
+    ctx.lineCap = "round"; ctx.lineJoin = "round";
+    const seg = 30;
+    let prev = { x, y: y0 };
+    for (let i = 1; i <= seg; i++) {
+      const f = grow * i / seg, p = stemAt(f);
+      ctx.strokeStyle = mix("#276B42", "#3E8F5B", f * .5);
+      ctx.lineWidth = lerp(3.6, 1.3, f) * S;
+      ctx.beginPath(); ctx.moveTo(prev.x, prev.y); ctx.lineTo(p.x, p.y); ctx.stroke();
+      prev = p;
+    }
+    prev = stemAt(0);
+    ctx.strokeStyle = "rgba(190,240,200,.28)"; ctx.lineWidth = .8 * S;
+    for (let i = 1; i <= seg; i++) {
+      const f = grow * i / seg, p = stemAt(f);
+      ctx.beginPath(); ctx.moveTo(prev.x - .8 * S, prev.y); ctx.lineTo(p.x - .8 * S, p.y); ctx.stroke();
+      prev = p;
+    }
+
+    // daun: trifoliat berselang-seling; node pertama sepasang daun tunggal berhadapan
+    function drawLeaf(i, f, side, sz) {
+      const p = stemAt(f);
+      const sw = Math.sin(swayBase + i * 1.05 + side) * .05;
+      const baseAng = (side > 0 ? -0.62 : Math.PI + 0.62) + sw;
+      const pet = (11 + 6 * sz) * S;
+      const jx = p.x + Math.cos(baseAng) * pet, jy = p.y + Math.sin(baseAng) * pet;
+      ctx.strokeStyle = "#3C8A57"; ctx.lineCap = "round"; ctx.lineWidth = Math.max(1, 1.5 * S * (.7 + .3 * sz));
+      ctx.beginPath(); ctx.moveTo(p.x, p.y); ctx.quadraticCurveTo((p.x + jx) / 2, (p.y + jy) / 2 + 2 * S, jx, jy); ctx.stroke();
+      const len = 27 * S * sz, wid = len * .46;
+      if (i === 0) {
+        leaflet(jx, jy, baseAng, len * 1.05, wid, LEAF_PAL[1], sen);
+      } else {
+        leaflet(jx, jy, baseAng - .6, len * .86, wid * .9, LEAF_PAL[(i + 1) % 3], sen);
+        leaflet(jx, jy, baseAng + .6, len * .86, wid * .9, LEAF_PAL[(i + 2) % 3], sen);
+        leaflet(jx, jy, baseAng, len, wid, LEAF_PAL[i % 3], sen);
+      }
+    }
+    NODES.forEach((f, i) => {
+      if (grow <= f + .004) return;
+      const born = clamp((grow - f) / .05, 0, 1);
+      const sz = clamp((df - f * .28) * 2.4 + .10, .16, 1) * born;
+      if (sz <= .05) return;
+      if (i === 0) { drawLeaf(0, f, 1, sz); drawLeaf(0, f, -1, sz); }
+      else drawLeaf(i, f, i % 2 ? 1 : -1, sz);
+    });
+
+    // bunga kupu-kupu (fase pembungaan, memudar saat polong terbentuk)
+    if (bloom > .02) {
+      FLOWER_NODES.forEach((f, k) => {
+        if (grow <= f + .015) return;
+        const p = stemAt(f), side = k % 2 ? 1 : -1;
+        const out = side * (8 + 4 * Math.sin(k * 2)) * S, ax = p.x + out, ay = p.y - (11 + 3 * (k % 3)) * S;
+        ctx.strokeStyle = "#3F8F5B"; ctx.lineWidth = Math.max(1, 1.2 * S); ctx.lineCap = "round";
+        ctx.beginPath(); ctx.moveTo(p.x, p.y); ctx.quadraticCurveTo(p.x + out * .5, p.y - 9 * S, ax, ay); ctx.stroke();
+        const r = 6 * S, sw = Math.sin(swayBase * .8 + k) * .12;
+        flower(ax, ay, r, side * .35 + sw, bloom);
+        flower(ax - side * 5 * S, ay + 5 * S, r * .86, side * -.25 + sw, bloom);
+        flower(ax + side * 2.5 * S, ay + 9 * S, r * .78, side * .5 + sw, bloom);
+      });
+    }
+
+    // polong panjang menggantung (fase pengisian polong → pemasakan)
+    if (c.fase >= 4) {
+      POD_NODES.forEach((f, k) => {
+        if (grow <= f + .02) return;
+        const pg = clamp((pf - (.03 + k * .06)) / .56, 0, 1);
+        if (pg <= .04) return;
+        const p = stemAt(f), side = k % 2 ? 1 : -1;
+        const varLen = .84 + .16 * ((k * 37) % 5) / 4;
+        const len = (7 + 39 * pg) * S * varLen, wid = (2.4 + 3.4 * pg) * S;
+        const ang = side * (.40 + .05 * (k % 3)) + Math.sin(swayBase * 1.2 + k * 1.4) * .05;
+        pod(p.x + side * 7 * S, p.y - 2 * S, len, wid, ang, ripe);
+      });
+    }
+
+    // pucuk muda di ujung sulur
+    const tip = stemAt(grow), tsz = clamp(df * 1.4 + .25, .35, 1) * S, tsw = Math.sin(swayBase + 2.2) * .08;
+    leaflet(tip.x, tip.y, -Math.PI / 2 - .55 + tsw, 13 * S * tsz, 5.8 * S * tsz, LEAF_PAL[1], sen * .6);
+    leaflet(tip.x, tip.y, -Math.PI / 2 + .55 + tsw, 13 * S * tsz, 5.8 * S * tsz, LEAF_PAL[2], sen * .6);
+    leaflet(tip.x, tip.y, -Math.PI / 2 + tsw, 11 * S * tsz, 5 * S * tsz, LEAF_PAL[0], sen * .6);
   }
   function gauge(c) {
     const y0 = groundY + 8, gy1 = H - 30, gx = Math.max(W - 84, 200), gw = 10;
