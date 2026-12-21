@@ -4,9 +4,26 @@
  * ========================================================================== */
 "use strict";
 const P_DEFAUL = defaultParams();
+
+/* ---------- parameter aktif: hasil kalibrasi BPS (RUE & geser tanam) ---------- */
+const KALIB_AWAL = (() => {
+  try {
+    if (typeof jalankanKalibrasi !== "function") return null;
+    const k = jalankanKalibrasi(P_DEFAUL);
+    return (k && !k.gagal) ? k : null;
+  } catch (e) {
+    console.warn("Kalibrasi awal gagal dijalankan:", e);
+    return null;
+  }
+})();
+const GESER_TANAM = KALIB_AWAL ? (KALIB_AWAL.kalibrasi.offsetTanam | 0) : 0;
+const TGL_AWAL = new Date(Date.UTC(2024, 2, 1) + GESER_TANAM * 86400000);
+const P_KALIB = Object.assign(JSON.parse(JSON.stringify(P_DEFAUL)),
+  KALIB_AWAL ? { rue: KALIB_AWAL.kalibrasi.rue } : {});
+
 const state = {
-  prep: null, params: JSON.parse(JSON.stringify(P_DEFAUL)),
-  tglTanam: new Date(Date.UTC(2024, 2, 1)),
+  prep: null, params: JSON.parse(JSON.stringify(P_KALIB)),
+  tglTanam: new Date(TGL_AWAL.getTime()),
   hasil: [], ringkas: [], aktifIdx: 0, uploadRows: null,
   fc: null, fcLoading: false,
   rescue: null, rescueHasil: null, kombList: null
@@ -160,6 +177,11 @@ function renderScenInfo() {
     el.innerHTML = `<span class="scen-dot"></span><div><b>${kode} · ${label}</b><small>${sub}</small></div><span class="tag">${tag}</span>`;
   }
   if (badge) badge.textContent = `${kode} · ${label}`;
+  if ($("noteParamAktif")) {
+    $("noteParamAktif").textContent = P && isFinite(P.rue)
+      ? `Parameter aktif: RUE ${P.rue.toFixed(2)} g/MJ · geser tanam ${GESER_TANAM >= 0 ? "+" : "−"}${Math.abs(GESER_TANAM)} hari (hasil kalibrasi BPS)`
+      : "";
+  }
   if ($("heroSken")) $("heroSken").textContent = `${kode} · ${label}`;
   if (hasil && !hasil.gagal && P) {
     const total = (rk?.ProdPolong_tonSegar_ha ?? 0);
@@ -186,7 +208,7 @@ function renderKPI() {
   const num = (v, dec, suf = "") => `<span class="countup" data-to="${v}" data-dec="${dec}" data-suf="${suf}">0</span>`;
   el.innerHTML =
     kpiCard("", UI_ICONS.calendar, "Umur panen", num(rk.Umur_Panen_HST, 0, " HST"), "hari sampai siap panen") +
-    kpiCard("k-red", UI_ICONS.bean, "Polong segar", num(rk.ProdPolong_tonSegar_ha, 2, " t/ha"), `potensi ${gap >= 0 ? "+" : ""}${gap.toFixed(1)}% vs rata-rata BPS ${P.target_bps_segar} t/ha`) +
+    kpiCard("k-red", UI_ICONS.bean, "Polong segar", num(rk.ProdPolong_tonSegar_ha, 2, " t/ha"), `selisih ${gap >= 0 ? "+" : ""}${gap.toFixed(1)}% vs BPS ${P.target_bps_segar.toFixed(2)} t/ha`) +
     kpiCard("k-amber", UI_ICONS.wheat, "Polong kering", num(rk.ProdPolong_tonBK_ha, 3, " t/ha"), `perubahan vs skenario historis: ${rk.Perubahan_Hasil_pct >= 0 ? "+" : ""}${rk.Perubahan_Hasil_pct}%`) +
     kpiCard("k-sky", UI_ICONS.drop, "Kebutuhan / pakai air", `${num(rk.Total_ETc_mm, 0)} / ${num(rk.Total_ETa_mm, 0)} mm`, "ETc vs ETa (mm)") +
     kpiCard("k-sky", UI_ICONS.wave, "Cekaman air (WDF)", num(rk.Rerata_WDF, 3), "1 = tanpa cekaman air") +
@@ -306,14 +328,14 @@ function exportCSV(jenis) {
 
 /* ---------------- dokumentasi parameter ---------------- */
 const PARAM_DOC = [
-  ["tgl_tanam", "2024-03-01", "—", "[ASUMSI]", "Acuan musim tanam utama validasi BPS 2024."],
+  ["tgl_tanam", "2024-03-04", "—", "[ASUMSI][KALIBRASI]", "Acuan musim tanam utama (1 Maret) + geser tanam hasil kalibrasi +3 hari."],
   ["Lat / Lon", "-7.731 / 110.354", "°", "[PUSTAKA][KONVERSI]", "Stamet DIY WMO 96851; -773100 dinormalisasi; masuk rumus dalam radian."],
   ["Alt", "450", "mdpl", "[PUSTAKA]", "Jurnal Untidar (Kab. Magelang); koreksi tekanan P pada ETo."],
   ["slope_deg", "26", "derajat (°)", "[PUSTAKA]", "Jurnal Untidar: kemiringan lahan satuan DERAJAT (26° ≈ kelandaian 48,8%), bukan persen; konteks lahan saja."],
   ["tinggi_angin", "2", "m", "[ASUMSI]", "ERA5-Land 10 m dianggap setara 2 m (dampak ke ETo ≈ 0,3%)."],
   ["k", "0.63", "—", "[PUSTAKA]", "Manshuri et al. (2015) — pemadaman cahaya tajuk buncis."],
   ["sla", "250", "cm²/g", "[PUSTAKA]", "SLA buncis 250 cm²/g (rentang 200–300); luas daun per gram bobot kering."],
-  ["rue", "1.8", "g/MJ", "[PUSTAKA][KALIBRASI]", "Efisiensi penggunaan radiasi buncis (rentang 1.5–2.2) ditala ke potensi agro."],
+  ["rue", "1.52", "g/MJ", "[PUSTAKA][KALIBRASI]", "Efisiensi penggunaan radiasi buncis (rentang pustaka 1,5–2,2). Nilai 1,52 g/MJ dipilih dari kalibrasi 6 tahun BPS (RMSE minimum) dan dipakai untuk semua skenario."],
   ["tb", "6.8", "°C", "[PUSTAKA]", "Ferreira et al. (1997)."],
   ["tu1..tu5", "76/306/79/392/119", "°C·hari", "[PUSTAKA]", "Dapaah et al. (1999) & Skripsi IPB (2024) Tabel 2; Σ=972."],
   ["kg / km", "0.32 / 0.031", "fraksi / hari⁻¹", "[PUSTAKA]", "Respirasi pertumbuhan Amthor (2000); km pemeliharaan 0,031 (Iesel & Seymour 2000; Handoko 1994) pada suhu referensi 20°C — identik skripsi IPB 2024."],
@@ -789,7 +811,14 @@ function bindUI() {
     setTimeout(() => { jalankanSemua(); b.innerHTML = asli; b.disabled = false; }, 220);
   };
   $("tglTanam").onchange = () => jalankanSemua();
-  $("btnReset").onclick = () => { state.params = JSON.parse(JSON.stringify(P_DEFAUL)); buildParamForm(); jalankanSemua(); toast("Parameter dikembalikan ke kalibrasi Magelang"); };
+  $("btnReset").onclick = () => {
+    state.params = JSON.parse(JSON.stringify(P_KALIB));
+    $("tglTanam").value = TGL_AWAL.toISOString().slice(0, 10);
+    buildParamForm(); jalankanSemua();
+    toast(KALIB_AWAL
+      ? `Parameter dikembalikan ke hasil kalibrasi (RUE ${P_KALIB.rue.toFixed(2)} · tanam ${GESER_TANAM >= 0 ? "+" : "−"}${Math.abs(GESER_TANAM)} hari)`
+      : "Parameter dikembalikan ke default pustaka");
+  };
   document.querySelectorAll("input[name=src]").forEach(rb => rb.onchange = () => {
     $("fileCuaca").disabled = !(rb.value === "upload" && rb.checked);
     if (rb.value === "builtin") jalankanSemua();
@@ -1017,6 +1046,7 @@ function bindShowcase() {
 
 /* ---------------- init ---------------- */
 muatInput();
+if ($("tglTanam")) $("tglTanam").value = TGL_AWAL.toISOString().slice(0, 10);
 buildParamForm();
 renderDocParam();
 bindUI();
